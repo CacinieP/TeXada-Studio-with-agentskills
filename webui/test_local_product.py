@@ -555,7 +555,8 @@ class LocalProductTest(unittest.TestCase):
         self.assertEqual(self.get("file", name=original["name"]).json()["content"], original["content"])
 
     def test_all_new_product_routes_require_authorization(self):
-        for route in ("files", "file", "config", "jobs", "fixstatus"):
+        for route in ("files", "file", "config", "jobs", "fixstatus",
+                      "import/" + "a" * 32 + "/page/1/evidence"):
             with self.subTest(route=route):
                 self.assertEqual(self.client.get("/api/studio/" + route).status_code, 401)
         for route in ("create", "create-split", "save", "upload", "rename", "delete", "settings", "import", "math",

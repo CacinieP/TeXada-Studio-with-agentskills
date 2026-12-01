@@ -22,7 +22,7 @@ from urllib.parse import quote, urlsplit
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2227,6 +2227,16 @@ def studio_probe(token: str = Query(""), body: dict = None):
 def studio_import(token: str = Query(""), body: dict = None):
     _guard(token)
     return _runtime_call(lambda: _local_runtime().import_document(body))
+
+
+@app.get("/api/studio/import/{import_id}/page/{page}/evidence")
+def studio_import_evidence(import_id: str, page: int, token: str = Query("")):
+    _guard(token)
+    evidence = _runtime_call(lambda: _local_runtime().get_page_evidence(import_id, page))
+    return Response(evidence["data"], media_type=evidence["mime_type"], headers={
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @app.post("/api/studio/math")

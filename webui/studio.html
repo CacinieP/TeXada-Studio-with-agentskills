@@ -36,7 +36,7 @@
  <div class="drop-zone" id="dropZone" tabindex="0" role="button" aria-label="选择或拖入图片和PDF"><div class="drop-symbol">▧</div><div id="ocrFileLabel">拖入 PDF / 图片，或点击选择</div></div><input id="ocrInput" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" hidden>
  <div class="row"><label for="ocrStart" class="hint">起始页</label><input id="ocrStart" type="number" min="1" step="1" value="1" class="light-button" style="width:64px" aria-label="起始页(PDF)"><label for="ocrPages" class="hint">最多页数</label><select id="ocrPages" class="light-button" aria-label="最多识别页数"><option value="1">1 页</option><option value="3">3 页</option><option value="5">5 页</option></select><button class="light-button" id="btnOcr" disabled>开始识别</button></div><p class="local-note" id="ocrHint">仅向配置的本地模型发送。识别结果经你确认后新建文档。</p></dialog>
 <dialog id="settingsDialog"><h2>本地模型</h2><p class="hint">连接本机运行的 MiniCPM。文档不发送到云端。</p><div class="field" id="managedModelField"><label for="managedModel">Studio 管理的模型</label><select id="managedModel" aria-describedby="managedModelHint"><option value="1b">MiniCPM-V 4.7 1B · Q4_K_M</option><option value="35b">MiniCPM-V 4.7 35B-A3B · Q4_K_M</option></select><p class="hint" id="managedModelHint" role="status">正在检查本地权重…</p><progress id="managedModelProgress" aria-label="模型下载进度" hidden></progress><div class="actions"><button class="light-button" id="btnDownloadModel" disabled>下载模型</button><button class="light-button" id="btnStartModel" disabled>启动并使用</button><button class="light-button" id="btnStopModel" disabled>停止</button></div></div><div class="field"><label for="modelBaseUrl">服务地址</label><input id="modelBaseUrl" type="url" placeholder="http://127.0.0.1:8080/v1"></div><div class="field"><label for="modelName">模型名称</label><input id="modelName" placeholder="minicpm-v4.7-35b-a3b-q4"></div><div class="field"><label for="btnInstallTools">本地工具</label><button class="light-button" id="btnInstallTools">下载 Tectonic 0.17.0（官方 Release）</button><button class="light-button" id="btnInstallPoppler" style="margin-left:6px">安装 Poppler（macOS / Windows）</button><p class="hint" id="installToolsHint">仅在点击时执行：Tectonic 从官方 Release 下载并校验 SHA256；Poppler 在 macOS 经 Homebrew 安装、在 Windows 下载固定版本便携包并校验 SHA256（GPL-2+，进程调用）。Linux 请用系统包管理器。</p></div><p class="hint" id="configStatus"></p><div class="actions"><button class="light-button" id="btnSettingsClose">取消</button><button class="light-button" id="btnTestModel">检查连接</button><button class="act star" id="btnSettingsSave">保存设置</button></div></dialog>
-<dialog id="ocrDialog"><h2>审阅识别结果</h2><p class="hint">对照原件检查公式和正文。识别结果不会自动覆盖现有文档。</p><div class="field"><label for="ocrName">新文档名称</label><input id="ocrName" value="识别文档.tex"></div><div class="field"><label for="ocrCandidate">LaTeX 候选</label><textarea id="ocrCandidate"></textarea></div><div class="field" id="ocrPageSplitField" hidden><label>分页切割</label><div id="ocrPageList"></div><p class="hint">「新建文档」保存文本框内容。编辑文本框之前，勾选页会自动重组候选。「按页拆分」使用各勾选页的原始识别结果。</p></div><div class="actions"><button class="light-button" id="btnOcrMore" hidden>继续识别后续页</button></div><div class="actions"><button class="light-button" id="btnOcrCancel">取消</button><button class="light-button" id="btnOcrSplit" hidden>按页拆分为多文档</button><button class="act star" id="btnOcrCreate">新建文档</button></div></dialog>
+<dialog id="ocrDialog" aria-labelledby="ocrDialogTitle"><div class="dialog-heading"><h2 id="ocrDialogTitle">审阅识别结果</h2></div><p class="hint">对照导入原图检查公式和正文。识别结果不会自动覆盖现有文档。</p><div class="field"><label for="ocrName">新文档名称</label><input id="ocrName" value="识别文档.tex"></div><div class="ocr-review-grid"><figure class="ocr-source-panel"><figcaption><label for="ocrSourcePage">导入原图</label><select id="ocrSourcePage" disabled></select></figcaption><div class="ocr-source-pane"><p class="hint" id="ocrSourceStatus" role="status">尚未加载原图。</p><div class="ocr-source-image" id="ocrSourceImage"></div></div></figure><div class="field ocr-candidate-field"><label for="ocrCandidate">LaTeX 候选</label><textarea id="ocrCandidate"></textarea></div></div><div class="field" id="ocrPageSplitField" hidden><label>分页切割</label><div id="ocrPageList"></div><p class="hint">「新建文档」保存文本框内容。编辑文本框之前，勾选页会自动重组候选。「按页拆分」使用各勾选页的原始识别结果。</p></div><div class="actions"><button class="light-button" id="btnOcrMore" hidden>继续识别后续页</button></div><div class="actions"><button class="light-button" id="btnOcrCancel">取消</button><button class="light-button" id="btnOcrSplit" hidden>按页拆分为多文档</button><button class="act star" id="btnOcrCreate">新建文档</button></div></dialog>
 <dialog id="historyDialog"><h2>运行记录</h2><div id="historyJobs"></div><div class="actions"><button class="light-button" id="btnHistoryClose">关闭</button></div></dialog>
 <dialog id="editorSettingsDialog"><div class="dialog-heading"><h2>编辑器设置</h2><button class="light-button icon-only" id="btnEditorSettingsClose" aria-label="关闭编辑器设置" title="关闭"></button></div><p class="hint">只调整本机编辑体验，修改立即生效。</p><div class="preference-row"><label for="prefFontSize">字体大小</label><div class="row"><button class="light-button icon-only" id="btnZoomOut" aria-label="缩小字号" title="缩小字号">A−</button><input id="prefFontSize" type="number" min="10" max="28" step="1" value="15" aria-label="编辑器字号"><span class="hint">px</span><button class="light-button icon-only" id="btnZoomIn" aria-label="增大字号" title="增大字号">A+</button></div></div><label class="preference-row" for="prefWordWrap"><span>自动换行<small>长行在编辑区域内折行，不改变源文件。</small></span><input id="prefWordWrap" type="checkbox" checked></label><label class="preference-row" for="prefMinimap"><span>代码小地图<small>在右侧展示全文缩略导航。</small></span><input id="prefMinimap" type="checkbox"></label><div class="actions"><button class="light-button" id="btnEditorReset">恢复默认</button><button class="act star" id="btnEditorDone">完成</button></div></dialog>
 <dialog id="commandDialog" class="command-palette" aria-label="命令面板"><div class="command-input-row"><span data-icon="search"></span><input id="commandInput" role="combobox" aria-controls="commandList" aria-expanded="false" aria-autocomplete="list" placeholder="输入命令或操作名称…" autocomplete="off"><kbd>Esc</kbd></div><div id="commandList" role="listbox" aria-label="可用命令"></div><div class="command-footer"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 执行</span><span>所有操作均在本机执行</span></div></dialog>
@@ -1193,7 +1193,7 @@ $("btnInstallTools").onclick=()=>installLocalTools("tectonic");
 $("btnInstallPoppler").onclick=()=>installLocalTools("poppler");
 
 let ocrFile = null, ocrRunning = false, ocrRequestId = 0, ocrEpoch = 0;
-let ocrReviewActive = false, ocrReviewRevision = 0;
+let ocrReviewActive = false, ocrReviewRevision = 0, ocrSourceEpoch = 0;
 function syncOcrControls() {
   $("btnOcr").disabled=busy || ocrRunning || ocrReviewActive || !ocrFile;
   $("btnOcr").setAttribute('aria-busy',String(ocrRunning));
@@ -1202,12 +1202,56 @@ function syncOcrControls() {
   $("btnOcrSplit").disabled=busy || ocrRunning || noPages;
   setToolLabel("btnOcr",ocrRunning ? "识别中…" : "识别");
 }
+function clearOcrSource() {
+  ++ocrSourceEpoch;
+  $("ocrSourcePage").replaceChildren();
+  $("ocrSourcePage").disabled=true;
+  $("ocrSourceImage").replaceChildren();
+  $("ocrSourceStatus").textContent="尚未加载原图。";
+}
+function loadOcrSourcePage(page) {
+  const record=ocrImportRecord?.d,epoch=++ocrSourceEpoch;
+  $("ocrSourceImage").replaceChildren();
+  if (!record?.id || !Number.isInteger(page) || page < 1) {
+    $("ocrSourceStatus").textContent="本次导入没有可展示的原图证据。";
+    return;
+  }
+  $("ocrSourceStatus").textContent=`正在加载第 ${page} 页原图…`;
+  const image=document.createElement("img");
+  image.alt=`OCR 导入原图第 ${page} 页`;
+  image.onload=()=>{if(epoch===ocrSourceEpoch)$("ocrSourceStatus").textContent=`第 ${page} 页原图`;};
+  image.onerror=()=>{
+    if(epoch!==ocrSourceEpoch)return;
+    $("ocrSourceImage").replaceChildren();
+    $("ocrSourceStatus").textContent="原图加载失败；证据可能已变更或删除，请重新导入。";
+  };
+  image.src=authUrl(`/api/studio/import/${encodeURIComponent(record.id)}/page/${page}/evidence`);
+  $("ocrSourceImage").replaceChildren(image);
+}
+function presentOcrSource(result) {
+  clearOcrSource();
+  const pages=Array.isArray(result.pages)?result.pages.filter(page=>Number.isInteger(page.page)&&page.page>0):[];
+  if (!result.id || !pages.length) {
+    $("ocrSourceStatus").textContent="本次导入没有可展示的原图证据。";
+    return;
+  }
+  const options=pages.map(page=>{
+    const option=document.createElement("option");
+    option.value=String(page.page);option.textContent=`第 ${page.page} 页`;
+    return option;
+  });
+  $("ocrSourcePage").replaceChildren(...options);
+  $("ocrSourcePage").disabled=options.length<2;
+  $("ocrSourcePage").value=String(pages[0].page);
+  loadOcrSourcePage(pages[0].page);
+}
+$("ocrSourcePage").addEventListener("change",()=>loadOcrSourcePage(Number($("ocrSourcePage").value)));
 function cancelOcrReview() {
-  ++ocrEpoch;ocrReviewActive=false;closeDialog("ocrDialog");syncOcrControls();
+  ++ocrEpoch;ocrReviewActive=false;clearOcrSource();closeDialog("ocrDialog");syncOcrControls();
   $("ocrHint").textContent=ocrRunning ? "本次结果已取消。当前请求结束后可重新识别。" : "已取消候选。可选择原件后重新识别。";
 }
 function closeImportPanel() {
-  ++ocrEpoch;ocrReviewActive=false;closeDialog("ocrDialog");closeDialog("importDialog");syncOcrControls();
+  ++ocrEpoch;ocrReviewActive=false;clearOcrSource();closeDialog("ocrDialog");closeDialog("importDialog");syncOcrControls();
   $("ocrHint").textContent=ocrRunning ? "已关闭本次识别。当前请求结束后可重新识别。" : "仅向配置的本地模型发送。识别结果经你确认后新建文档。";
 }
 for(const id of ["ocrCandidate","ocrName"])$(id).addEventListener("input",()=>{++ocrReviewRevision;});
@@ -1293,6 +1337,7 @@ function presentOcrPages(result,file){
   const more=result.has_more_pages===true&&result.source_pages;
   $("btnOcrMore").hidden=!more;
   if(more)$("btnOcrMore").textContent=`继续识别第 ${result.pages[result.pages.length-1].page+1} 页起（共 ${result.source_pages} 页）`;
+  presentOcrSource(result);
 }
 function rebuildOcrCandidate(){
   if(!ocrImportRecord||ocrEdited)return;
