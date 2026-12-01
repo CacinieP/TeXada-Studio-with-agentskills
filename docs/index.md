@@ -14,7 +14,7 @@
 ## 二、版本发布与变更日志（`docs/changelog/` & `docs/releases/`）
 
 - **总览与流水账**：[版本发布与变更日志总览](changelog/README.md) · [完整 CHANGELOG](changelog/CHANGELOG.md) · [latex-cleanup 子模块版本记录](../skills/latex-cleanup/CHANGELOG.md)
-- **正式版发布说明**：[v0.1.4（最新）](releases/v0.1.4.md) · [v0.1.3](releases/v0.1.3.md) · [v0.1.2](releases/v0.1.2.md) · [v0.1.1](releases/v0.1.1.md) · [v0.1.0](releases/v0.1.0.md)
+- **正式版发布说明**：[v0.1.5（最新）](releases/v0.1.5.md) · [v0.1.4](releases/v0.1.4.md) · [v0.1.3](releases/v0.1.3.md) · [v0.1.2](releases/v0.1.2.md) · [v0.1.1](releases/v0.1.1.md) · [v0.1.0](releases/v0.1.0.md)
 - **早期预发布与准备记录**：[v0.2.0-beta.4](releases/v0.2.0-beta.4.md) · [开源发布清单](open-source-release.md) · [开源准备度](open-source-readiness.md) · [发布计划](launch-plan.md) · [迁移记录](repository-migration.md) · [隐私扫描记录](security-scan-notes.md)
 
 ## 三、系统架构与专题设计（`docs/architecture/`）

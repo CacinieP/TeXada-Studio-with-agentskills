@@ -1,6 +1,6 @@
 # TeXada Studio User Manual
 
-[中文用户手册](README.md) · [Download Latest v0.1.4](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [Changelog & Releases](docs/changelog/README.md) · [Troubleshooting](docs/troubleshooting.md) · [System Architecture](docs/architecture/README.md) · [Documentation Index](docs/index.md)
+[中文用户手册](README.md) · [Download Latest v0.1.5](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [Changelog & Releases](docs/changelog/README.md) · [Troubleshooting](docs/troubleshooting.md) · [System Architecture](docs/architecture/README.md) · [Documentation Index](docs/index.md)
 
 **TeXada Studio** is a **local, privacy-first LaTeX writing, image/PDF import, and AI-assisted review workspace** that runs entirely on your own computer.
 
@@ -165,7 +165,7 @@ For detailed troubleshooting, see the [Installation & Usage Troubleshooting Guid
 ## Documentation & License
 
 - **Guides & CLI**: [Local Deployment Guide](docs/local-studio.md) · [Troubleshooting](docs/troubleshooting.md) · [AgentSkills Guide](docs/agent-skills.md) · [CLI Harness](harness/README.md)
-- **Releases & Changelog**: [Release & Changelog Hub](docs/changelog/README.md) · [Full CHANGELOG](docs/changelog/CHANGELOG.md) · [v0.1.4 Release Notes](docs/releases/v0.1.4.md)
+- **Releases & Changelog**: [Release & Changelog Hub](docs/changelog/README.md) · [Full CHANGELOG](docs/changelog/CHANGELOG.md) · [v0.1.5 Release Notes](docs/releases/v0.1.5.md)
 - **System Architecture**: [Architecture Overview](docs/architecture/README.md) · [AgentSkills Technical Report](docs/architecture/skills-technical-report.md) · [Constrained Planner](docs/architecture/constrained-planner.md) · [Skill Selection](docs/architecture/skill-selection.md) · [Full Documentation Index](docs/index.md)
 - **Governance & Packaging**: [Source Package Verification](docs/source-package.md) · [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Support](SUPPORT.md)
 

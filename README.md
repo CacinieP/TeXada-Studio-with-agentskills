@@ -1,6 +1,6 @@
 # TeXada Studio 用户手册
 
-[English Manual](README.en.md) · [下载最新版 v0.1.4](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [版本变更记录](docs/changelog/README.md) · [排错指南](docs/troubleshooting.md) · [系统架构](docs/architecture/README.md) · [全部文档](docs/index.md)
+[English Manual](README.en.md) · [下载最新版 v0.1.5](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [版本变更记录](docs/changelog/README.md) · [排错指南](docs/troubleshooting.md) · [系统架构](docs/architecture/README.md) · [全部文档](docs/index.md)
 
 **TeXada Studio** 是一款完全运行在你自己电脑上的 **本地 LaTeX 写作、图片/PDF 识别导入与智能审阅工作台**。
 
@@ -191,7 +191,7 @@ TeXada Studio 严格遵循 **「先检查 → 生成对比候选 → 你点头�
 ## 进阶文档与开源许可
 
 - **使用与部署**：[本地部署与开发指南](docs/local-studio.md) · [安装与使用排错](docs/troubleshooting.md) · [AgentSkills 使用说明](docs/agent-skills.md) · [CLI 批处理手册](harness/README.md)
-- **版本与更新**：[版本发布与变更总览](docs/changelog/README.md) · [完整 CHANGELOG](docs/changelog/CHANGELOG.md) · [最新 v0.1.4 发布说明](docs/releases/v0.1.4.md)
+- **版本与更新**：[版本发布与变更总览](docs/changelog/README.md) · [完整 CHANGELOG](docs/changelog/CHANGELOG.md) · [最新 v0.1.5 发布说明](docs/releases/v0.1.5.md)
 - **架构与设计**：[系统架构与设计总览](docs/architecture/README.md) · [AgentSkills 技术设计报告](docs/architecture/skills-technical-report.md) · [受限规划器](docs/architecture/constrained-planner.md) · [多 Skill 选择](docs/architecture/skill-selection.md) · [全部文档总索引](docs/index.md)
 - **验证与协作**：[当前验证记录](docs/current-validation.md) · [可复核源码包](docs/source-package.md) · [参与贡献](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [求助支持](SUPPORT.md)
 
