@@ -26,3 +26,5 @@
 - [2026-11-11 objective OCR review signals](ocr-review-signals-01/README.md): dedicated CLI termination, sentinel and character diagnostics propagate to a blocked review bundle. Ten offline protocol fixtures; no model inference or confidence/accuracy claim.
 
 - [2026-11-11 beta.4 real end-to-end acceptance](beta4-acceptance-01/README.md): original mixed page, real dedicated OCR and separate V4.7 Studio import, explicit review/corrections, source-bound CLI resume, arithmetic accept/reject and PDF/TeX exports. Failures retained; single-page agent smoke, not independent human quality validation.
+
+- [2026-12-01 Studio OCR source-image review](ocr-source-review-01/README.md): issue #103 / PR #104; authenticated persisted-image endpoint and side-by-side OCR review verified through real Chrome CDP at desktop and mobile widths. No model inference, automatic region detection or OCR-quality claim.
