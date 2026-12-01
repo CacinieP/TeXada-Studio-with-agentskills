@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Studio OCR source-image review (#103)**: The OCR review dialog now displays the exact persisted input image beside the LaTeX candidate, with page switching for multi-page imports. A token-protected `/api/studio/import/{import_id}/page/{page}/evidence` endpoint reuses `LocalRuntime.get_page_evidence()` and its hash/dimension/path checks, returns `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and never calls the model or regenerates evidence. Missing, changed or unreadable evidence is shown explicitly instead of silently falling back to re-recognition.
+
 ### Fixed
 
 - **macOS Homebrew fallback discovery and desktop ready-tool controls (#101)**: `webui/tool_fetch.py` now falls back to `/opt/homebrew/bin` and `/usr/local/bin` when a macOS GUI app starts under `launchd`'s stripped `PATH`, returns `method: "existing"` when Poppler is already bundled/available without Homebrew, and returns the resolved Homebrew `bin` directory so `/api/studio/tools/install` activates it in the current session immediately; `webui/studio.html` synchronizes `#btnInstallTools`, `#btnInstallPoppler`, and `#installToolsHint` with `config.tools` so bundled/ready desktop tools display `Tectonic 已就绪` / `Poppler 已就绪` (disabled) instead of misleading install prompts.

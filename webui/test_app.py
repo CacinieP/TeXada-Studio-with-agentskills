@@ -431,6 +431,53 @@ class AppTest(unittest.TestCase):
             self.assertEqual(len(managed_server.requests), 1)
             self.assertEqual(managed_server.requests[0]["path"], "/v1/chat/completions")
 
+    def test_studio_import_evidence_requires_token_and_returns_exact_saved_image(self):
+        from local_runtime import LocalRuntime
+        from test_local_runtime import PNG
+        import base64
+
+        runtime = LocalRuntime(self.base / "ocr-evidence")
+        with patch.object(runtime, "_transcribe", return_value={"text": "$x$"}):
+            record = runtime.import_document({
+                "name": "scan.png",
+                "mime_type": "image/png",
+                "data_base64": base64.b64encode(PNG).decode("ascii"),
+            })
+        url = f"/api/studio/import/{record['id']}/page/1/evidence"
+        with patch.object(studio, "_local_runtime", return_value=runtime):
+            self.assertEqual(self.client.get(url).status_code, 401)
+            response = self.client.get(url, params=self.auth)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.content, PNG)
+        self.assertEqual(response.headers["content-type"], "image/png")
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+
+    def test_studio_import_evidence_rejects_changed_bytes_and_invalid_pages(self):
+        from local_runtime import LocalRuntime
+        from test_local_runtime import PNG
+        import base64
+
+        runtime = LocalRuntime(self.base / "ocr-evidence")
+        with patch.object(runtime, "_transcribe", return_value={"text": "$x$"}):
+            record = runtime.import_document({
+                "name": "scan.png",
+                "mime_type": "image/png",
+                "data_base64": base64.b64encode(PNG).decode("ascii"),
+            })
+        source = runtime.state_dir / "imports" / record["id"] / "source.png"
+        source.write_bytes(PNG + b"changed")
+        with patch.object(studio, "_local_runtime", return_value=runtime):
+            changed = self.client.get(
+                f"/api/studio/import/{record['id']}/page/1/evidence", params=self.auth)
+            missing_page = self.client.get(
+                f"/api/studio/import/{record['id']}/page/2/evidence", params=self.auth)
+            invalid_id = self.client.get(
+                "/api/studio/import/not-an-import/page/1/evidence", params=self.auth)
+        self.assertEqual(changed.status_code, 409)
+        self.assertEqual(missing_page.status_code, 404)
+        self.assertEqual(invalid_id.status_code, 400)
+
     def test_studio_config_succeeds_when_local_mode_disabled_with_https_endpoint(self):
         with patch.multiple(studio, VLM_BASE_URL="https://api.modelbest.cn/v1", REPAIR_MODEL="MiniCPM-V-4.7-1B"), \
                 patch.dict(os.environ, {"TEXADA_LOCAL_MODE": "0", "VLM_BASE_URL": "https://api.modelbest.cn/v1"}):

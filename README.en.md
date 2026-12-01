@@ -91,7 +91,7 @@ To turn photographed notes, formula screenshots, or scanned PDFs into editable L
 1. Click the **Import Image/PDF** icon on the left activity bar and choose a `PNG`, `JPEG`, `WebP`, or `PDF` file (up to 12 MiB).
 2. For PDFs, pick the **start page** and batch size (1, 3, or 5 pages per batch).
 3. Review the transcription in the **Import Review Dialog**:
-   - Edit the recognized LaTeX directly while comparing against your source;
+   - Compare the exact saved source image on the left (switch pages for PDFs) while editing the recognized LaTeX on the right;
    - Exclude unwanted pages, merge pages into one document, or **split into one `.tex` document per page**;
    - Click **Continue Remaining Pages** on longer PDFs to process the next batch seamlessly.
 

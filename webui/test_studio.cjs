@@ -759,6 +759,29 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   assert.match(secondPage.content,/page four body/);
   assert.match(firstPage.content,/\\begin\{document\}/,'split documents remain compilable');
   assert.match(firstPage.content,/\\end\{document\}/);
+
+  // OCR review mounts the exact persisted source image and switches pages without
+  // invoking the model again. Failed evidence stays visible as an explicit state.
+  context.sourceRecord={id:'a'.repeat(32),name:'source.tex',content:'merged candidate',requires_review:true,
+    pages:[{page:3,body:'page three body',width:640,height:480},{page:4,body:'page four body',width:640,height:480}],
+    source_pages:6,has_more_pages:true};
+  run('presentOcrPages(sourceRecord,ocrA);');
+  assert.equal(get('ocrSourcePage').children.length,2);
+  assert.equal(get('ocrSourcePage').value,'3');
+  assert.equal(get('ocrSourcePage').disabled,false);
+  assert.equal(get('ocrSourceImage').children.length,1);
+  assert.equal(get('ocrSourceImage').children[0].tagName,'IMG');
+  assert.equal(get('ocrSourceImage').children[0].alt,'OCR 导入原图第 3 页');
+  assert.match(get('ocrSourceImage').children[0].src,/\/api\/studio\/import\/a{32}\/page\/3\/evidence\?token=/);
+  get('ocrSourcePage').value='4';get('ocrSourcePage').listeners.get('change')();
+  assert.match(get('ocrSourceImage').children[0].src,/\/page\/4\/evidence\?token=/);
+  get('ocrSourceImage').children[0].onerror();
+  assert.match(get('ocrSourceStatus').textContent,/原图加载失败/);
+  assert.equal(get('ocrSourceImage').children.length,0);
+  run('cancelOcrReview();');
+  assert.equal(get('ocrSourcePage').disabled,true);
+  assert.equal(get('ocrSourceImage').children.length,0);
+
   run('ocrReviewActive=true;openDialog("ocrDialog");');
   get('ocrName').value='retry.tex';get('ocrCandidate').value='retry candidate';
   run('savingDocument=true');await get('btnOcrCreate').onclick();
