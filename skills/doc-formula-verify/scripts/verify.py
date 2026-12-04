@@ -170,6 +170,24 @@ def _lexical_error(latex: str):
     return err
 
 
+def _needs_delimiter_review(tokens):
+    """Called only after lexical validation and a scalar parser failure."""
+    conventional = {"(": ")", "[": "]", r"\{": r"\}", r"\langle": r"\rangle",
+                    r"\lfloor": r"\rfloor", r"\lceil": r"\rceil",
+                    r"\lvert": r"\rvert", r"\lVert": r"\rVert"}
+    stack = []
+    for i, token in enumerate(tokens):
+        if token == r"\middle":
+            return True
+        if token == r"\left":
+            stack.append(tokens[i + 1])
+        elif token == r"\right":
+            opening = stack.pop()
+            if opening == "." or conventional.get(opening, opening) != tokens[i + 1]:
+                return True
+    return False
+
+
 def check(latex: str):
     """返回 (status, reason)。"""
     if not isinstance(latex, str):
@@ -195,6 +213,8 @@ def check(latex: str):
     except ImportError as e:
         return "NEEDS_ENV", f"missing parser dependency: {e}"
     except Exception as e:  # antlr/LaTeX ParseException 及其包装
+        if _needs_delimiter_review(_lex_tokens(latex)):
+            return "NEEDS_HUMAN", "parser_coverage_unsupported: 定界命令成对，标量解析器无法核验整个表达式"
         return "RETRY", f"parse error: {type(e).__name__}: {e}"
 
     if expr is None:

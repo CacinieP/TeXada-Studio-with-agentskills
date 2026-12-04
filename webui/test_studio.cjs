@@ -1068,6 +1068,23 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   assert.equal(context.testEditor.focused,true);
   assert.equal(context.document.activeElement,get('editor'));
 
+  run("renderProblems([{type:'structure',line:5,column:3,related:{line:4,column:5},reason:'<quote>'}])");
+  assert.match(get('problems').innerHTML,/data-problem-line="5" data-problem-column="3"/);
+  assert.match(get('problems').innerHTML,/data-problem-line="4" data-problem-column="5"/);
+  assert.match(get('problems').innerHTML,/&lt;quote&gt;/);
+  const jump = (line, column) => get('problems').listeners.get('click')({target:{
+    closest:()=>({dataset:{problemLine:String(line),problemColumn:String(column)}})
+  }});
+  for (const [line, column] of [[5,3],[4,5]]) {
+    jump(line, column);
+    assert.equal(context.testEditor.position.lineNumber,line);
+    assert.equal(context.testEditor.position.column,column);
+  }
+  context.testEditor.setValue('changed after inspection');
+  const stalePosition=context.testEditor.position;
+  jump(5,3);
+  assert.equal(context.testEditor.position,stalePosition,'stale pair positions must not navigate');
+
   // Export menus dismiss on action, Escape and outside clicks; disabled PDF is inert.
   context.window.innerWidth=1440;
   context.testEditor.setValue('source for menu export');

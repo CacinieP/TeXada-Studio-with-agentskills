@@ -266,13 +266,24 @@ function renderProblems(problems) {
   }
   $("problems").innerHTML = problems.map(p => {
     const line = Number.isSafeInteger(p.line) && p.line > 0 ? p.line : null;
+    if (p.type === "structure") {
+      const link = (label, loc) => {
+        if (!Number.isSafeInteger(loc?.line) || loc.line < 1 ||
+            !Number.isSafeInteger(loc.column) || loc.column < 1) return "";
+        return `<button type="button" data-problem-line="${loc.line}" data-problem-column="${loc.column}">${label} L ${loc.line} · C ${loc.column}</button>`;
+      };
+      return `<div class="prob structure"><span>文档结构 · ${esc(p.reason)}</span>
+        <span class="prob-links">${link("结束", p)} ${link("开始", p.related)}</span></div>`;
+    }
+    const coverage = p.type === "formula" && p.reason?.startsWith("parser_coverage_unsupported:");
+    const reason = coverage ? p.reason.slice(p.reason.indexOf(":") + 1).trim() : p.reason;
     const tag = line ? "button" : "div";
     const kindClass = p.type === "formula" ? "f" : p.type === "cleanup" ? "c" : "t";
     const kindLabel = p.type === "formula" ? "公式" : p.type === "cleanup" ? "文档清洗" : "表格合计";
     return `<${tag} class="prob ${kindClass}"${line ? ` type="button" data-problem-line="${line}"` : ""}>
       <span>${kindLabel}${line ? ` · L${line}` : ""}
-        ${p.status === "RETRY" ? "⚠ 可尝试修复" : p.status === "NEEDS_ENV" ? "检查器不可用" : "✗ 需人工"}</span>
-      ${p.reason ? `<span class="prob-reason">${esc(p.reason)}</span>` : ""}
+        ${p.status === "RETRY" ? "⚠ 可尝试修复" : p.status === "NEEDS_ENV" ? "检查器不可用" : coverage ? "解析覆盖有限" : "✗ 需人工"}</span>
+      ${reason ? `<span class="prob-reason">${esc(reason)}</span>` : ""}
       ${p.latex ? `<span class="prob-source loc">${esc(p.latex.slice(0,100))}</span>` : ""}
     </${tag}>`;
   }).join("");
@@ -285,16 +296,16 @@ $("problems").addEventListener("click", event => {
     toast("文档已变化，请重新检查后跳转。",true);
     return;
   }
-  gotoLine(Number(item.dataset.problemLine));
+  gotoLine(Number(item.dataset.problemLine), Number(item.dataset.problemColumn) || 1);
 });
 
-function gotoLine(line) {
+function gotoLine(line, column = 1) {
   const ed = diffShown && diffEditor ? diffEditor.getModifiedEditor() : editor;
   if (!ed || !ed.getModel()) return;
   if(isNarrowWorkspace()&&agentDrawerOpen)toggleAgentDrawer(false,null,false);
   if(isMobileWorkspace()&&navigatorOpen)toggleNavigator(false,null,false);
   ed.revealLineInCenter(line);
-  ed.setPosition({ lineNumber: line, column: 1 });
+  ed.setPosition({ lineNumber: line, column });
   ed.focus();
 }
 
@@ -1439,7 +1450,7 @@ const TOOL_BUTTONS = {
 
   sepBtnL:['chevronLeft','','折叠或展开文档导航'],sepBtnR:['chevronRight','','折叠或展开检查面板'],sepBtnE:['chevronRight','','折叠或展开PDF预览'],sepBtnH:['chevronUp','','折叠或展开活动记录'],
   btnSave:['save','','保存 · ⌘/Ctrl S'], btnNew:['plus','','新建文档'], btnNewFromTemplate:['template','','从模板新建'], btnUpload:['folder','','打开 LaTeX 文档'],
-  btnAnalyze:['checkCircle','检查','检查公式语法与表格'], btnFix:['sparkles','修复候选','生成待审阅的修复候选'], btnCompile:['play','编译','编译当前文档'],
+  btnAnalyze:['checkCircle','检查','检查文档结构、公式与表格'], btnFix:['sparkles','修复候选','生成待审阅的修复候选'], btnCompile:['play','编译','编译当前文档'],
   btnExport:['download','导出 LaTeX (.tex)','导出当前 LaTeX 源文件'], btnPdf:['download','导出 PDF','导出当前版本 PDF'],btnCancel:['stop','停止','停止当前任务'],
   btnRename:['edit','重命名','重命名当前文档'],btnDelete:['trash','删除','删除当前本地文档'],btnHistory:['history','运行记录','查看运行记录'],
   btnTheme:['theme','增强对比度','切换编辑器对比度'],btnSettings:['model','本地模型','配置本地模型'],btnInspector:['checkCircle','检查','打开检查与审阅面板'],
@@ -1676,7 +1687,7 @@ const EDITOR_COMMANDS=[
   {id:'editor.find',label:'查找',detail:'在当前文档中搜索',icon:'search',keywords:'find search',shortcut:'⌘/Ctrl F',button:'btnFind'},
   {id:'editor.replace',label:'查找和替换',detail:'打开编辑器替换面板',icon:'replace',keywords:'replace find',button:'btnReplace'},
   {id:'editor.outline',label:'转到章节',detail:'在文档大纲中跳转',icon:'outline',keywords:'outline section heading',shortcut:'⌘/Ctrl ⇧ O',button:'btnOutline'},
-  {id:'document.analyze',label:'检查文档',detail:'检查公式语法与简单表格合计',icon:'checkCircle',keywords:'check analyze',button:'btnAnalyze'},
+  {id:'document.analyze',label:'检查文档',detail:'检查文档结构、公式语法与简单表格合计',icon:'checkCircle',keywords:'check analyze',button:'btnAnalyze'},
   {id:'document.fix',label:'生成修复候选',detail:'先查看差异，再决定是否采用',icon:'sparkles',keywords:'fix repair agent',button:'btnFix'},
   {id:'document.compile',label:'编译预览',detail:'使用本地 TeX 编译器生成 PDF',icon:'play',keywords:'compile preview pdf',button:'btnCompile'},
   {id:'file.export',label:'导出 LaTeX',detail:'下载当前查看的源文件版本',icon:'download',keywords:'export latex tex',button:'btnExport'},
