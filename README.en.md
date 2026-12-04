@@ -92,8 +92,8 @@ To turn photographed notes, formula screenshots, or scanned PDFs into editable L
 2. For PDFs, pick the **start page** and batch size (1, 3, or 5 pages per batch).
 3. Review the transcription in the **Import Review Dialog**:
    - Compare the exact saved source image on the left (switch pages for PDFs) while editing the recognized LaTeX on the right;
-   - Exclude unwanted pages, merge pages into one document, or **split into one `.tex` document per page**;
-   - Click **Continue Remaining Pages** on longer PDFs to process the next batch seamlessly.
+   - Switch source pages to correct each LaTeX body. Both merged and split documents use the reviewed text from the selected pages. To edit the preamble or layout of the combined document, choose the full-document editor and save with **Create Document**;
+   - After saving, reopen the import panel to start at the next page. **Continue Remaining Pages** asks for confirmation before discarding an unsaved batch.
 
 ### 4.4 Guarded Checks & Side-by-Side Repair Review
 

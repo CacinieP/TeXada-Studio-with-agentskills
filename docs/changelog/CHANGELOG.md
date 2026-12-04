@@ -2,6 +2,10 @@
 
 > 中文版本矩阵、各版本独立发布说明与子模块变更索引见 **[版本发布与变更日志总览](README.md)**；最新正式版说明见 **[TeXada Studio v0.1.5](../releases/v0.1.5.md)**。
 
+## Unreleased
+
+- Multi-page OCR review keeps page corrections when merging or splitting selected pages. Custom edits to the combined document can be saved separately (#107).
+
 ## 0.1.5 — 2026-12-01
 
 ### Added

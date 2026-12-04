@@ -671,7 +671,9 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   assert.equal(get('btnOcr').disabled,false);
   const ocrEscaped=get('btnOcr').onclick();await flushOcr();
   let importCancelled=false;
-  get('importDialog').listeners.get('cancel')({preventDefault(){importCancelled=true;}});
+  get('importDialog').listeners.get('cancel')({target:get('ocrInput'),preventDefault(){assert.fail('file chooser cancellation must not close import');}});
+  assert.equal(get('importDialog').open,true);
+  get('importDialog').listeners.get('cancel')({target:get('importDialog'),preventDefault(){importCancelled=true;}});
   run('openImportPanel()');const cancelledHint=get('ocrHint').textContent;
   ocrRequests[3].reject(new Error('obsolete failure'));await ocrEscaped;
   assert.equal(importCancelled,true);assert.equal(get('ocrDialog').open,false);
@@ -730,10 +732,43 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   assert.equal(get('btnOcrSplit').disabled,true);
   togglePage(3,true);
   assert.equal(get('btnOcrCreate').disabled,false);
-  get('ocrCandidate').value='my manual edits';get('ocrCandidate').listeners.get('input')({});
-  togglePage(3,false);
-  assert.equal(get('ocrCandidate').value,'my manual edits','manual edits are never clobbered by page toggles');
-  togglePage(3,true);togglePage(4,true);
+  const selectSource=number=>{
+    get('ocrSourcePage').value=String(number);
+    get('ocrSourcePage').listeners.get('change')();
+  };
+  const editBody=value=>{
+    get('ocrPageBody').value=value;
+    get('ocrPageBody').listeners.get('input')({});
+  };
+  const editMode=mode=>{
+    get('ocrEditMode').value=mode;
+    get('ocrEditMode').listeners.get('change')();
+  };
+  assert.equal(get('ocrPageBody').hidden,false);
+  editBody('corrected page three');
+  selectSource(4);
+  assert.equal(get('ocrPageBody').value,'page four body');
+  editBody('corrected page four');
+  assert.doesNotMatch(get('ocrCandidate').value,/corrected page four/,'excluded page stays out of merged text');
+  togglePage(4,true);
+  selectSource(3);
+  assert.equal(get('ocrPageBody').value,'corrected page three');
+  editMode('document');
+  assert.match(get('ocrCandidate').value,/corrected page three[\s\S]*corrected page four/);
+  get('ocrCandidate').value='custom merged preamble';get('ocrCandidate').listeners.get('input')({});
+  assert.equal(get('btnOcrSplit').disabled,true);
+  assert.equal(get('ocrPageList').disabled,true);
+  assert.equal(get('btnOcrCreate').disabled,false);
+  await get('btnOcrSplit').onclick();
+  context.confirm=()=>false;
+  editMode('page');
+  assert.equal(get('ocrEditMode').value,'document');
+  assert.equal(get('ocrCandidate').value,'custom merged preamble');
+  context.confirm=()=>true;
+  editMode('page');
+  assert.equal(get('ocrPageBody').value,'corrected page three');
+  assert.equal(get('btnOcrSplit').disabled,false);
+  delete context.confirm;
   context.testEditor.setValue('split base');run("savedContent='split base';documentOrigin='local';busy=false;");
   let splitCreates=[];
   context.createWire=(url,options)=>{
@@ -749,14 +784,15 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   get('ocrName').value='split-doc.tex';
   await get('btnOcrSplit').onclick();
   assert.equal(get('ocrDialog').open,true,'a failed batch leaves the review open');
-  assert.equal(get('ocrCandidate').value,'my manual edits');
+  assert.match(get('ocrCandidate').value,/corrected page three/);
   await get('btnOcrSplit').onclick();
   assert.equal(splitCreates.length,2,'send one batch per attempt');
   assert.equal(get('ocrStart').value,'5','saving the batch prepares the next source page');
   const [firstPage,secondPage]=splitCreates[1];
   assert.deepEqual(splitCreates[1].map(body=>body.name),['split-doc-第3页.tex','split-doc-第4页.tex']);
-  assert.match(firstPage.content,/page three body/);
-  assert.match(secondPage.content,/page four body/);
+  assert.match(firstPage.content,/corrected page three/);
+  assert.doesNotMatch(firstPage.content,/corrected page four/);
+  assert.match(secondPage.content,/corrected page four/);
   assert.match(firstPage.content,/\\begin\{document\}/,'split documents remain compilable');
   assert.match(firstPage.content,/\\end\{document\}/);
 

@@ -215,6 +215,8 @@ dialog { border:1px solid #31587f;border-radius:9px;background:#0b203a;color:var
 dialog:modal { overscroll-behavior:contain; }
 dialog::backdrop { background:#020b1799;backdrop-filter:blur(3px);overflow:hidden;overscroll-behavior:contain; }
 #ocrDialog { width:min(1080px,calc(100vw - 28px)); }
+#ocrDialog [hidden] { display:none; }
+#ocrPageList { margin:0;padding:0;border:0; }
 .ocr-review-grid { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start; }
 .ocr-source-panel { min-width:0;margin:0;border:1px solid #2a5077;border-radius:6px;background:#07192d;overflow:hidden; }
 .ocr-source-panel figcaption { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-bottom:1px solid #2a5077; }
@@ -225,7 +227,7 @@ dialog::backdrop { background:#020b1799;backdrop-filter:blur(3px);overflow:hidde
 .ocr-source-image { display:flex;align-items:flex-start;justify-content:center;min-width:0; }
 .ocr-source-image img { display:block;max-width:100%;height:auto;background:#fff; }
 .ocr-candidate-field { min-width:0;margin-top:0; }
-#ocrCandidate { min-height:360px;resize:vertical; }
+#ocrPageBody, #ocrCandidate { min-height:360px;resize:vertical; }
 dialog h2 { font-size:15px;font-weight:500;margin:0 0 12px; }
 .dialog-heading { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px; }
 .dialog-heading h2 { margin:0; }
@@ -238,7 +240,7 @@ dialog h2 { font-size:15px;font-weight:500;margin:0 0 12px; }
 .field label { font-size:11px;color:#95b4d6; }
 .field input,.field textarea,.field select { border:1px solid #2a5077;border-radius:5px;background:#07192d;color:var(--text);padding:8px 9px;min-width:0;width:100%; }
 .actions { display:flex;justify-content:flex-end;gap:8px;margin-top:17px; }
-#ocrCandidate { min-height:240px;font-family:ui-monospace,Menlo,monospace;font-size:11px; }
+#ocrPageBody, #ocrCandidate { min-height:240px;font-family:ui-monospace,Menlo,monospace;font-size:11px; }
 .drop-zone { border:1px dashed #315f8a;border-radius:6px;background:#091b31;padding:21px 12px;text-align:center;color:#87aed7;margin:12px 0; }
 .drop-zone.dragover { background:#153a5d;border-color:var(--accent); }
 .drop-symbol .ui-icon { width:29px;height:29px;margin-bottom:8px;color:#75a6db; }
@@ -290,7 +292,7 @@ dialog h2 { font-size:15px;font-weight:500;margin:0 0 12px; }
 @media(max-width:820px) {
   .ocr-review-grid { grid-template-columns:minmax(0,1fr); }
   .ocr-source-pane { min-height:220px;max-height:42vh; }
-  #ocrCandidate { min-height:280px; }
+  #ocrPageBody, #ocrCandidate { min-height:280px; }
 }
 @media(max-width:700px) {
   #titlebar { height:46px;padding:0 9px;gap:9px; }

@@ -28,3 +28,5 @@
 - [2026-11-11 beta.4 real end-to-end acceptance](beta4-acceptance-01/README.md): original mixed page, real dedicated OCR and separate V4.7 Studio import, explicit review/corrections, source-bound CLI resume, arithmetic accept/reject and PDF/TeX exports. Failures retained; single-page agent smoke, not independent human quality validation.
 
 - [2026-12-01 Studio OCR source-image review](ocr-source-review-01/README.md): issue #103 / PR #104; authenticated persisted-image endpoint and side-by-side OCR review verified through real Chrome CDP at desktop and mobile widths. No model inference, automatic region detection or OCR-quality claim.
+
+- [Multi-page OCR correction and export](ocr-page-edits-01/README.md) — real 1B import, reviewed split documents and a two-page PDF.
