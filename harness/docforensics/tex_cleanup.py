@@ -50,10 +50,21 @@ def _line_of(starts, offset):
     return bisect_right(starts, offset)
 
 
-def _protected_mask(content, math_report):
+# Literal pairing becomes uncertain after these commands. Definitions that
+# supply structural tokens are also barriers, even when called under an alias.
+_PAIR_BARRIERS = frozenset({
+    "input", "include", "subfile", "import", "subimport", "endinput",
+    "catcode", "string", "detokenize", "scantokens", "csname", "let", "futurelet", "newif",
+    "else", "or", "fi", "DefineVerbatimEnvironment", "lstnewenvironment",
+})
+_STRUCTURAL_BODY = re.compile(r"\\(?:begin|end|begingroup|endgroup|catcode|csname)(?![A-Za-z@])")
+
+
+def _scan_protected(content, math_report):
     """Mark comments, raw/opaque regions, definitions, and math spans as protected."""
     protected = bytearray(len(content))
     comments = []
+    pair_limit = len(content)
     cursor = 0
     while cursor < len(content):
         start, end = cursor, None
@@ -62,12 +73,16 @@ def _protected_mask(content, math_report):
             comments.append(content[start:end])
         elif content[cursor] == "\\":
             command, after = _command(content, cursor)
+            if command.startswith("if") or command in _PAIR_BARRIERS:
+                pair_limit = min(pair_limit, cursor)
             if command == "verb":
                 end, _ = _skip_verb(content, after)
             elif command in _DEFINITIONS:
                 def_end, valid = _skip_definition(content, cursor, command, after)
                 if valid or def_end > after:
                     end = def_end
+                if not valid or _STRUCTURAL_BODY.search(content, after, def_end):
+                    pair_limit = min(pair_limit, cursor)
             elif command == "begin":
                 match = _ENVIRONMENT.match(content, cursor)
                 if match and match.group(2) in OPAQUE_ENVIRONMENTS:
@@ -90,6 +105,11 @@ def _protected_mask(content, math_report):
         if diag.get("code") in {"unclosed_math", "mismatched_environment"}:
             for pos in range(diag["start"], len(content)):
                 protected[pos] = 1
+    return protected, comments, pair_limit
+
+
+def _protected_mask(content, math_report):
+    protected, comments, _ = _scan_protected(content, math_report)
     return protected, comments
 
 
@@ -136,6 +156,7 @@ def inspect_tex_cleanup(content):
     """Inspect ``content`` for conservative format noise or unclosed prose structures."""
     empty = {
         "problems": [],
+        "structure_problems": [],
         "zero_width_offsets": [],
         "unclosed_commands": [],
         "unclosed_environments": [],
@@ -148,7 +169,7 @@ def inspect_tex_cleanup(content):
         return empty
 
     math_report = analyze_math(content)
-    protected, _ = _protected_mask(content, math_report)
+    protected, _, pair_limit = _scan_protected(content, math_report)
     starts = _line_starts(content)
 
     zero_width_offsets = [
@@ -156,6 +177,16 @@ def inspect_tex_cleanup(content):
         if not protected[idx] and ch in ZERO_WIDTH_CHARS
     ]
 
+    def location(offset):
+        line = _line_of(starts, offset)
+        # Monaco positions count UTF-16 code units, including astral characters.
+        prefix = content[starts[line - 1]:offset]
+        return {"line": line, "column": 1 + len(prefix.encode("utf-16-le", "surrogatepass")) // 2}
+
+    first_env_error = None
+    first_extra_group = None
+    group_depth = 0
+    document_ended = False
     brace_stack = []
     brace_negative = False
     env_stack = []
@@ -174,6 +205,10 @@ def inspect_tex_cleanup(content):
             if env_match and not any(protected[pos] for pos in range(cursor, env_match.end())):
                 direction, raw_name = env_match.groups()
                 name = raw_name.strip()
+                # A braced macro argument may be stored or discarded by its
+                # caller; the enclosed tokens need not execute at this point.
+                if brace_stack or not re.fullmatch(r"[A-Za-z0-9@*_.:-]+", raw_name):
+                    pair_limit = min(pair_limit, cursor)
                 if direction == "begin":
                     env_stack.append({
                         "name": name,
@@ -183,7 +218,11 @@ def inspect_tex_cleanup(content):
                 else:
                     if env_stack and env_stack[-1]["name"] == name:
                         env_stack.pop()
+                        if name == "document":
+                            document_ended = True
                     else:
+                        if not document_ended and cursor < pair_limit and first_env_error is None:
+                            first_env_error = (cursor, name, env_stack[-1] if env_stack else None)
                         match_idx = next(
                             (idx for idx in range(len(env_stack) - 1, -1, -1)
                              if env_stack[idx]["name"] == name),
@@ -201,6 +240,18 @@ def inspect_tex_cleanup(content):
                 continue
 
             command, after = _command(content, cursor)
+            if command in {"begin", "end"}:
+                # Computed name or an argument outside the literal grammar.
+                pair_limit = min(pair_limit, cursor)
+            elif brace_stack and command in {"begingroup", "endgroup"}:
+                pair_limit = min(pair_limit, cursor)
+            elif cursor < pair_limit and command == "begingroup":
+                group_depth += 1
+            elif not document_ended and cursor < pair_limit and command == "endgroup":
+                if group_depth:
+                    group_depth -= 1
+                elif first_extra_group is None:
+                    first_extra_group = cursor
             if command in PROSE_BRACE_COMMANDS:
                 brace_pos = _command_brace_start_same_line(content, protected, after)
                 if brace_pos is not None:
@@ -276,8 +327,11 @@ def inspect_tex_cleanup(content):
                 "deterministic": False,
                 "reason": f"命令 \\{item['command']} 缺少闭合右花括号，可尝试结构补全",
             })
-    if not env_mismatch and not other_unclosed_env and unclosed_envs:
-        for idx, item in enumerate(unclosed_envs, 1):
+    # A dynamic suffix can close an apparently open environment. Do not send
+    # such openings down the existing cleanup repair path.
+    repairable_envs = unclosed_envs if pair_limit == len(content) and not env_mismatch and not other_unclosed_env else []
+    if repairable_envs:
+        for idx, item in enumerate(repairable_envs, 1):
             problems.append({
                 "id": f"c-{item['line']:03d}-env-{idx}",
                 "type": "cleanup",
@@ -289,11 +343,29 @@ def inspect_tex_cleanup(content):
                 "reason": f"正文环境 {item['name']} 缺少闭合 \\end{{{item['name']}}}，可尝试结构补全",
             })
 
+    structure = []
+    if first_env_error:
+        offset, name, opening = first_env_error
+        if opening not in repairable_envs:
+            problem = {"id": f"s-env-{offset}", "type": "structure", "kind": "unexpected_end",
+                       "status": "NEEDS_HUMAN", **location(offset),
+                       "reason": rf"结束命令 \end{{{name}}} 没有对应的开始环境"}
+            if opening and opening["name"] != "document":
+                expected = opening["name"]
+                problem.update(kind="environment_mismatch", related=location(opening["offset"]),
+                               reason=rf"遇到 \end{{{name}}} 时，当前环境 {expected} 仍需 \end{{{expected}}}")
+            structure.append(problem)
+    if first_extra_group is not None:
+        structure.append({"id": f"s-group-{first_extra_group}", "type": "structure",
+                          "kind": "unexpected_endgroup", "status": "NEEDS_HUMAN",
+                          **location(first_extra_group), "reason": r"多余的 \endgroup，未找到对应的 \begingroup"})
+
     return {
         "problems": problems,
+        "structure_problems": structure,
         "zero_width_offsets": zero_width_offsets,
         "unclosed_commands": unclosed_commands,
-        "unclosed_environments": unclosed_envs if not env_mismatch and not other_unclosed_env else [],
+        "unclosed_environments": repairable_envs,
         "brace_balanced": not brace_negative and not brace_stack,
         "env_balanced": not env_mismatch and not other_unclosed_env and not unclosed_envs and not env_stack,
     }
