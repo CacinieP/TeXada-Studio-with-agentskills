@@ -201,13 +201,14 @@ def inspect_tex_cleanup(content):
             continue
         ch = content[cursor]
         if ch == "\\":
+            unknown_group = bool(brace_stack and brace_stack[-1]["command"] is None)
             env_match = _ENVIRONMENT.match(content, cursor)
             if env_match and not any(protected[pos] for pos in range(cursor, env_match.end())):
                 direction, raw_name = env_match.groups()
                 name = raw_name.strip()
                 # A braced macro argument may be stored or discarded by its
                 # caller; the enclosed tokens need not execute at this point.
-                if brace_stack or not re.fullmatch(r"[A-Za-z0-9@*_.:-]+", raw_name):
+                if unknown_group or not re.fullmatch(r"[A-Za-z0-9@*_.:-]+", raw_name):
                     pair_limit = min(pair_limit, cursor)
                 if direction == "begin":
                     env_stack.append({
@@ -243,7 +244,7 @@ def inspect_tex_cleanup(content):
             if command in {"begin", "end"}:
                 # Computed name or an argument outside the literal grammar.
                 pair_limit = min(pair_limit, cursor)
-            elif brace_stack and command in {"begingroup", "endgroup"}:
+            elif unknown_group and command in {"begingroup", "endgroup"}:
                 pair_limit = min(pair_limit, cursor)
             elif cursor < pair_limit and command == "begingroup":
                 group_depth += 1
