@@ -1,6 +1,10 @@
 # Changelog
 
-> 中文版本矩阵、各版本独立发布说明与子模块变更索引见 **[版本发布与变更日志总览](README.md)**；最新正式版说明见 **[TeXada Studio v0.1.6](../releases/v0.1.6.md)**。
+> 中文版本矩阵、各版本独立发布说明与子模块变更索引见 **[版本发布与变更日志总览](README.md)**；最新正式版说明见 **[TeXada Studio v0.1.7](../releases/v0.1.7.md)**。
+
+## 0.1.7 — 2026-12-07
+
+- Use the ModelBest API name consistently in the Agent panel, key prompts, activity logs and exported review reports.
 
 ## 0.1.6 — 2026-12-07
 

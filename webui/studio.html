@@ -24,9 +24,9 @@
   </section>
   <div class="vsep" id="sepR" title="调整Agent面板宽度"><button id="sepBtnR" class="sep-btn" aria-label="关闭Agent面板"></button></div>
   <aside id="rightpanel" class="closed" aria-label="Agent与候选审阅"><div class="drawer-heading"><span data-icon="model"></span><h2>Agent 与审阅</h2><div class="spacer"></div><button id="btnInspectorClose" class="icon-button" title="关闭Agent面板" aria-label="关闭Agent面板"></button></div><section class="panel agent-intake"><p class="hint">本地 MiniCPM 提出候选，确认差异后再采用。</p><div id="cloudAssistControls">
-  <label class="sidebar-label"><input id="cloudAssist" type="checkbox" autocomplete="off">本次允许面壁云端辅助</label>
+  <label class="sidebar-label"><input id="cloudAssist" type="checkbox" autocomplete="off">本次允许 ModelBest API 云端辅助</label>
   <div id="cloudAssistKeyField" class="field" hidden>
-    <label for="cloudAssistKey">面壁 API Key</label>
+    <label for="cloudAssistKey">ModelBest API Key</label>
     <input id="cloudAssistKey" type="password" autocomplete="off" spellcheck="false" aria-describedby="cloudAssistNotice">
     <p class="hint" id="cloudAssistNotice">本地处理后，最多发送 3 条待修公式给 MiniCPM5-15B，每条最多 512 字符。密钥仅用于本次任务。</p>
   </div>
@@ -501,7 +501,7 @@ $("btnFix").onclick = async () => {
   const cloudEnabled = $("cloudAssist").checked === true;
   const cloudOptions = cloudEnabled ? {cloud_assist:true, cloud_api_key:$("cloudAssistKey").value.trim()} : {};
   if (cloudEnabled && !cloudOptions.cloud_api_key) {
-    toast("请填写面壁 API Key，或关闭本次云端辅助。", true);
+    toast("请填写 ModelBest API Key，或关闭本次云端辅助。", true);
     $("cloudAssistKey").focus();
     return;
   }
@@ -853,7 +853,7 @@ $("btnReport").onclick = () => {
   const reportName = lastResultName || curName || "document.tex";
   const report = ["# TeXada Studio 质检报告", "", `文档：${reportName}`,
     `实际模型请求：${r.model_calls ?? "未记录"}；模型：${r.model || (r.model_calls === 0 ? "本次未调用" : "未核实实际调用模型")}；耗时：${typeof r.elapsed_seconds === "number" ? r.elapsed_seconds + " 秒" : "未记录"}`,
-    `面壁云端辅助：请求 ${r.cloud_calls ?? 0} 次，进入审阅 ${r.cloud_edits ?? 0} 处`,
+    `ModelBest API 云端辅助：请求 ${r.cloud_calls ?? 0} 次，进入审阅 ${r.cloud_edits ?? 0} 处`,
     `Skill 指令：${r.skill_mode || "旧记录未记录"}`,
     `受限规划：${r.planner_mode ? "开启" : "关闭"}；拒绝动作：${r.planner?.rejected ?? 0}`,
     `模型选 Skill：${r.skill_selection ? "开启" : "关闭"}；选择拒绝：${r.planner?.selection_rejections ?? 0}`,

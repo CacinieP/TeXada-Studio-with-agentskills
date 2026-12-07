@@ -2019,7 +2019,7 @@ def _studio_job(name: str, content: str, job_id: str, cloud_key=None):
             available, reason = _model_service_status()
             if not available:
                 # A dead endpoint must not silently consume the planner or repair budget.
-                fallback = "先执行确定性修复，再检查可交给面壁的公式" if cloud_key else "本次仅执行确定性修复，其余请人工审阅"
+                fallback = "先执行确定性修复，再检查可交给 ModelBest API 的公式" if cloud_key else "本次仅执行确定性修复，其余请人工审阅"
                 model_warning = f"模型服务不可用：{reason}；{fallback}"
                 with _job_lock:
                     log.append(f"[studio] {model_warning}")
@@ -2060,7 +2060,7 @@ def _studio_job(name: str, content: str, job_id: str, cloud_key=None):
                         planner_summary["cloud_resolved"] = [e["node_id"] for e in cloud_edits]
                 else:
                     log.append("[studio] 云端候选未通过离线编译，保留本地结果。")
-            log.append(f"[studio] 面壁云端辅助：请求 {cloud_calls} 次，加入审阅 {len(cloud_edits)} 处。")
+            log.append(f"[studio] ModelBest API 云端辅助：请求 {cloud_calls} 次，加入审阅 {len(cloud_edits)} 处。")
         with _job_lock:
             log.append(f"[studio] 共应用 {len(edits)} 处修复")
             log.append(f"[studio] 编译修复后版本…")
@@ -2355,7 +2355,7 @@ def studio_fix(token: str = Query(""), body: dict = None):
     cloud_key = body.get("cloud_api_key") if cloud_enabled else None
     if cloud_enabled and (not isinstance(cloud_key, str) or not 1 <= len(cloud_key) <= 512
                           or not cloud_key.isascii() or not cloud_key.isprintable() or any(c.isspace() for c in cloud_key)):
-        raise HTTPException(status_code=400, detail="请输入有效的面壁 API Key。")
+        raise HTTPException(status_code=400, detail="请输入有效的 ModelBest API Key。")
     job_id = _uuid.uuid4().hex
     record = {"done": False, "name": name, "created_at": time.time(),
               "log": [f"[studio] 任务 {job_id} 接收：{name}"],
