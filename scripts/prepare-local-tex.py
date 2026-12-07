@@ -52,6 +52,22 @@ In display, text, script, and scriptscript styles:
 \end{document}
 """
 
+# Standard article sizes select different Computer Modern text and math fonts.
+ARTICLE_SIZES_SAMPLE = r"""\documentclass{article}
+\begin{document}
+{\tiny Tiny $a+1=3$.}
+{\scriptsize Script $a+1=3$.}
+{\footnotesize Footnote $a+1=3$.}
+{\small Small $a+1=3$.}
+{\normalsize Normal $a+1=3$.}
+{\large Large $a+1=3$.}
+{\Large Larger $a+1=3$.}
+{\LARGE Larger still $a+1=3$.}
+{\huge Huge $a+1=3$.}
+{\Huge Largest $a+1=3$.}
+\end{document}
+"""
+
 LATIN_11PT_SAMPLE = r"""\documentclass[11pt]{article}
 \usepackage{amsmath,amssymb,amsthm,graphicx,booktabs}
 \usepackage[margin=2.2cm]{geometry}
@@ -175,6 +191,7 @@ def build_specimens():
     return (
         ("chinese", SAMPLE),
         ("latin10", latin10),
+        ("article-sizes", ARTICLE_SIZES_SAMPLE),
         ("latin11", LATIN_11PT_SAMPLE),
         ("latin12", LATIN_12PT_SAMPLE),
         ("beamer", BEAMER_SAMPLE),
