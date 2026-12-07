@@ -419,6 +419,7 @@ from docforensics.tex_cleanup import (  # noqa: E402
     strip_zero_width_candidate,
 )
 from docforensics.__main__ import repair_model_default  # noqa: E402
+import cloud_assist  # noqa: E402
 
 # 按任务模型契约(issue #23):修复线 REPAIR_MODEL > VLM_MODEL > 内置默认,与 harness CLI 同源。
 REPAIR_MODEL = repair_model_default()
@@ -1866,7 +1867,7 @@ def _planned_problems(summary, content=None):
     # Planner candidates have already been checked. Re-running the whole source
     # here would execute unchosen checks after a refusal or an exhausted budget.
     problems = []
-    resolved = set(summary.get("deterministic_resolved", ()))
+    resolved = set(summary.get("deterministic_resolved", ())) | set(summary.get("cloud_resolved", ()))
     pre_formulas = [n for n in summary["nodes"] if n.get("kind") == "formula" and "id" in n]
     post_line_by_id = {}
     if isinstance(content, str):
@@ -1972,7 +1973,7 @@ def _job_cancelled(job):
         return bool(job.get("cancel_requested"))
 
 
-def _studio_job(name: str, content: str, job_id: str):
+def _studio_job(name: str, content: str, job_id: str, cloud_key=None):
     with _job_lock:
         job = _jobs[job_id]
         log = job["log"]
@@ -2018,7 +2019,8 @@ def _studio_job(name: str, content: str, job_id: str):
             available, reason = _model_service_status()
             if not available:
                 # A dead endpoint must not silently consume the planner or repair budget.
-                model_warning = f"模型服务不可用：{reason}；本次仅执行确定性修复，其余请人工审阅"
+                fallback = "先执行确定性修复，再检查可交给面壁的公式" if cloud_key else "本次仅执行确定性修复，其余请人工审阅"
+                model_warning = f"模型服务不可用：{reason}；{fallback}"
                 with _job_lock:
                     log.append(f"[studio] {model_warning}")
                 use_model = False
@@ -2038,23 +2040,52 @@ def _studio_job(name: str, content: str, job_id: str):
                 model_warning = f"模型调用已中止：{guard.aborted}"
         else:
             fixed, edits = _apply_fixes(content, log, provider=provider, emit=emit, use_model=False)
+        cloud_calls, cloud_edits = 0, []
+        after = None
+        if cloud_key:
+            attempted = {e["node_id"] for e in trace if e["action"] == "PROVIDER_START"}
+            proposed, suggestions, cloud_calls = cloud_assist.propose(
+                fixed, content, attempted_nodes=attempted if use_model else None,
+                provider=cloud_assist.make_provider(cloud_key), verify=_verify_formula,
+                check_candidate=_check_formula_candidate, emit=emit)
+            if suggestions:
+                trial = _studio_compile(proposed, name, "cloud-" + job_id)
+                emit("COMPILE", phase="cloud", ok=trial["ok"])
+                if trial["ok"]:
+                    after = trial
+                    fixed = proposed
+                    cloud_edits = [{k: v for k, v in edit.items() if k not in {"start", "end"}} for edit in suggestions]
+                    edits.extend(cloud_edits)
+                    if planner_summary is not None:
+                        planner_summary["cloud_resolved"] = [e["node_id"] for e in cloud_edits]
+                else:
+                    log.append("[studio] 云端候选未通过离线编译，保留本地结果。")
+            log.append(f"[studio] 面壁云端辅助：请求 {cloud_calls} 次，加入审阅 {len(cloud_edits)} 处。")
         with _job_lock:
             log.append(f"[studio] 共应用 {len(edits)} 处修复")
             log.append(f"[studio] 编译修复后版本…")
-        after = _studio_compile(fixed, name, "after-" + job_id)
+        if after is None:
+            after = _studio_compile(fixed, name, "after-" + job_id)
         emit("COMPILE", phase="after", ok=after["ok"])
         model_calls = sum(e.get("provider_trace", {}).get("model_calls") or 0
                           for e in trace if e["action"] in {"PROVIDER_RESULT", "PLANNER_RESULT", "SKILL_SELECTION_PROPOSED"})
+        local_calls = model_calls
+        model_calls += cloud_calls
+        models_used = ([getattr(provider, "model", REPAIR_MODEL)] if local_calls else [])
+        if cloud_calls and cloud_assist.MODEL not in models_used:
+            models_used.append(cloud_assist.MODEL)
         emit("JOB_END", model_calls=model_calls, edits=len(edits),
              candidate_sha256=hashlib.sha256(fixed.encode()).hexdigest())
         problems_after = _planned_problems(planner_summary, fixed) if planner_summary is not None else _analyze(fixed)
         result_payload = {"fixed_content": fixed, "edits": edits,
                           "compile_before": before, "compile_after": after,
                           "problems_after": problems_after,
-                          "model": getattr(provider, "model", REPAIR_MODEL) if model_calls else None,
+                          "model": " / ".join(models_used) or None,
+                          "cloud_calls": cloud_calls, "cloud_edits": len(cloud_edits),
                           "configured_model": getattr(provider, "model", REPAIR_MODEL), "model_calls": model_calls,
                           "model_warning": model_warning,
-                          "provider": provider.name if model_calls else "deterministic-checks",
+                          "provider": ("local+modelbest" if local_calls else "modelbest") if cloud_calls else (
+                              provider.name if local_calls else "deterministic-checks"),
                           "skill_mode": "selected" if skill_selection else SKILL_MODE,
                           "skill_selection": skill_selection, "planner_mode": planner_mode, "planner": planner_summary,
                           "trace": trace, "job_id": job_id,
@@ -2318,6 +2349,13 @@ def studio_fix(token: str = Query(""), body: dict = None):
     skill_selection = body.get("skill_selection", False)
     if type(skill_selection) is not bool:
         raise HTTPException(status_code=400, detail="skill_selection must be boolean")
+    cloud_enabled = body.get("cloud_assist", False)
+    if type(cloud_enabled) is not bool or (cloud_enabled and not _is_local_mode()):
+        raise HTTPException(status_code=400, detail="云端辅助仅适用于本地工作台的显式请求。")
+    cloud_key = body.get("cloud_api_key") if cloud_enabled else None
+    if cloud_enabled and (not isinstance(cloud_key, str) or not 1 <= len(cloud_key) <= 512
+                          or not cloud_key.isascii() or not cloud_key.isprintable() or any(c.isspace() for c in cloud_key)):
+        raise HTTPException(status_code=400, detail="请输入有效的面壁 API Key。")
     job_id = _uuid.uuid4().hex
     record = {"done": False, "name": name, "created_at": time.time(),
               "log": [f"[studio] 任务 {job_id} 接收：{name}"],
@@ -2327,7 +2365,8 @@ def studio_fix(token: str = Query(""), body: dict = None):
         with _job_lock:
             _jobs[job_id] = record
             _save_job(job_id, record)
-        threading.Thread(target=_studio_job, args=(name, content, job_id), daemon=True).start()
+        worker_args = (name, content, job_id, cloud_key) if cloud_enabled else (name, content, job_id)
+        threading.Thread(target=_studio_job, args=worker_args, daemon=True).start()
     except (OSError, RuntimeError):
         with _job_lock:
             _jobs.pop(job_id, None)

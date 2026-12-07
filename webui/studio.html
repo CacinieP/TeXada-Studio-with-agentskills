@@ -23,7 +23,14 @@
     <div id="duo" role="tabpanel" aria-labelledby="tab-edit"><div id="editor"></div><div class="vsep" id="sepE" title="拖拽调整源码与预览"><button id="sepBtnE" class="sep-btn" aria-label="折叠或展开PDF预览"></button></div><section id="previewPane" aria-label="PDF预览"><div class="preview-tools"><span class="preview-heading">PDF 预览</span><div class="spacer"></div><button class="icon-button" id="pvPrevious" disabled aria-label="上一页"></button><span id="pvPage">—</span><button class="icon-button" id="pvNext" disabled aria-label="下一页"></button><button class="preview-button" id="pvZoomFit">适应</button><button class="preview-button" id="pvZoom100">100%</button></div><div id="pvStatus" role="status">打开文档后编译预览</div><button id="btnCompileLocation" type="button" class="preview-button" hidden></button><div id="pvLog" class="kv hide"></div><div id="pvImgWrap" class="fit"><div class="preview-empty"><span data-icon="file"></span><p>文档预览</p><small>编译当前文档，查看完整 PDF。</small></div></div></section></div><div id="diff" class="hide" role="tabpanel" aria-labelledby="tab-diff"></div>
   </section>
   <div class="vsep" id="sepR" title="调整Agent面板宽度"><button id="sepBtnR" class="sep-btn" aria-label="关闭Agent面板"></button></div>
-  <aside id="rightpanel" class="closed" aria-label="Agent与候选审阅"><div class="drawer-heading"><span data-icon="model"></span><h2>Agent 与审阅</h2><div class="spacer"></div><button id="btnInspectorClose" class="icon-button" title="关闭Agent面板" aria-label="关闭Agent面板"></button></div><section class="panel agent-intake"><p class="hint">本地 MiniCPM 提出候选，确认差异后再采用。</p><button id="btnFix" class="toolbar-button primary full">生成修复候选</button><button id="btnInspector" class="subtle-button full" aria-expanded="false" aria-controls="rightpanel">查看审阅结果</button></section><details class="card advanced-card" id="workflowPanel"><summary class="card-title"><span class="card-icon" data-icon="workflow"></span><h2>Agent 工作流</h2></summary><label class="sidebar-label"><input type="checkbox" id="plannerMode">受限 Agent 规划</label><label class="sidebar-label"><input type="checkbox" id="skillSelection">自动选择检查 Skill</label><p class="hint">至多 12 步；生成的修改始终先审阅。</p><details><summary class="hint">单公式交接 · 实验</summary><button class="light-button full" id="btnHandoff" disabled>修复当前公式</button><button class="light-button full" id="btnHandoffComplete" disabled style="margin-top:5px">续写当前公式</button><p class="hint" id="handoffHint">未启用单公式交接。</p></details></details><section class="panel"><h4>候选审阅</h4><div class="hint" id="reviewHint">语法通过不代表含义正确。请先核对差异，再决定采用。</div><button class="act" id="btnAccept" disabled>采用候选到编辑器</button><button class="act ghost" id="btnReject" disabled>拒绝候选，保留原文</button><button class="act ghost" id="btnReport" disabled>导出检查报告</button></section><section class="panel"><h4>编译结果</h4><div id="compile" class="kv">尚无编译记录</div></section><section class="panel"><h4>候选预览</h4><div id="preview" class="hint">生成候选后显示。</div></section><section class="panel"><h4><span>最近运行</span><button class="icon-button" id="btnRefreshJobs" title="刷新运行记录" aria-label="刷新运行记录">↻</button></h4><div id="jobs"><div class="hint">运行记录保存在本机。</div></div></section></aside>
+  <aside id="rightpanel" class="closed" aria-label="Agent与候选审阅"><div class="drawer-heading"><span data-icon="model"></span><h2>Agent 与审阅</h2><div class="spacer"></div><button id="btnInspectorClose" class="icon-button" title="关闭Agent面板" aria-label="关闭Agent面板"></button></div><section class="panel agent-intake"><p class="hint">本地 MiniCPM 提出候选，确认差异后再采用。</p><div id="cloudAssistControls">
+  <label class="sidebar-label"><input id="cloudAssist" type="checkbox" autocomplete="off">本次允许面壁云端辅助</label>
+  <div id="cloudAssistKeyField" class="field" hidden>
+    <label for="cloudAssistKey">面壁 API Key</label>
+    <input id="cloudAssistKey" type="password" autocomplete="off" spellcheck="false" aria-describedby="cloudAssistNotice">
+    <p class="hint" id="cloudAssistNotice">本地处理后，最多发送 3 条待修公式给 MiniCPM5-15B，每条最多 512 字符。密钥仅用于本次任务。</p>
+  </div>
+</div><button id="btnFix" class="toolbar-button primary full">生成修复候选</button><button id="btnInspector" class="subtle-button full" aria-expanded="false" aria-controls="rightpanel">查看审阅结果</button></section><details class="card advanced-card" id="workflowPanel"><summary class="card-title"><span class="card-icon" data-icon="workflow"></span><h2>Agent 工作流</h2></summary><label class="sidebar-label"><input type="checkbox" id="plannerMode">受限 Agent 规划</label><label class="sidebar-label"><input type="checkbox" id="skillSelection">自动选择检查 Skill</label><p class="hint">至多 12 步；生成的修改始终先审阅。</p><details><summary class="hint">单公式交接 · 实验</summary><button class="light-button full" id="btnHandoff" disabled>修复当前公式</button><button class="light-button full" id="btnHandoffComplete" disabled style="margin-top:5px">续写当前公式</button><p class="hint" id="handoffHint">未启用单公式交接。</p></details></details><section class="panel"><h4>候选审阅</h4><div class="hint" id="reviewHint">语法通过不代表含义正确。请先核对差异，再决定采用。</div><button class="act" id="btnAccept" disabled>采用候选到编辑器</button><button class="act ghost" id="btnReject" disabled>拒绝候选，保留原文</button><button class="act ghost" id="btnReport" disabled>导出检查报告</button></section><section class="panel"><h4>编译结果</h4><div id="compile" class="kv">尚无编译记录</div></section><section class="panel"><h4>候选预览</h4><div id="preview" class="hint">生成候选后显示。</div></section><section class="panel"><h4><span>最近运行</span><button class="icon-button" id="btnRefreshJobs" title="刷新运行记录" aria-label="刷新运行记录">↻</button></h4><div id="jobs"><div class="hint">运行记录保存在本机。</div></div></section></aside>
 </main>
 <div id="hsep" title="拖拽调整底部面板高度"><button id="sepBtnH" class="hsep-btn" aria-label="折叠或展开底部面板"></button></div>
 <section id="bottom" class="collapsed" aria-label="问题与活动记录"><div class="bottom-tabs"><button class="bottom-tab" id="btnProblems" aria-expanded="false" aria-controls="problemsPane"><span data-icon="warning"></span><span>问题</span><span id="probCount">0</span></button><button class="bottom-tab" id="btnLog" aria-expanded="false" aria-controls="logPane"><span data-icon="file"></span><span>日志</span></button><div class="spacer"></div><button class="icon-button" id="btnBottomClose" title="关闭底部面板" aria-label="关闭底部面板"></button></div><div id="problemsPane" class="bottom-content hide"><div id="problems"><p class="hint">支持范围内尚无检查结果。</p></div></div><div id="logPane" class="bottom-content hide"><div id="joblog">工作台已就绪。</div></div></section>
@@ -35,7 +42,7 @@
 <dialog id="importDialog"><div class="dialog-heading"><h2>图片 / PDF 识别</h2><button id="btnImportClose" class="icon-button" aria-label="关闭识别面板" title="关闭识别面板"></button></div><p class="hint">打开 LaTeX，或从图片和 PDF 生成可编辑候选。</p>
  <div class="drop-zone" id="dropZone" tabindex="0" role="button" aria-label="选择或拖入图片和PDF"><div class="drop-symbol">▧</div><div id="ocrFileLabel">拖入 PDF / 图片，或点击选择</div></div><input id="ocrInput" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" hidden>
  <div class="row"><label for="ocrStart" class="hint">起始页</label><input id="ocrStart" type="number" min="1" step="1" value="1" class="light-button" style="width:64px" aria-label="起始页(PDF)"><label for="ocrPages" class="hint">最多页数</label><select id="ocrPages" class="light-button" aria-label="最多识别页数"><option value="1">1 页</option><option value="3">3 页</option><option value="5">5 页</option></select><button class="light-button" id="btnOcr" disabled>开始识别</button></div><p class="local-note" id="ocrHint">仅向配置的本地模型发送。识别结果经你确认后新建文档。</p></dialog>
-<dialog id="settingsDialog"><h2>本地模型</h2><p class="hint">连接本机运行的 MiniCPM。文档不发送到云端。</p><div class="field" id="managedModelField"><label for="managedModel">Studio 管理的模型</label><select id="managedModel" aria-describedby="managedModelHint"><option value="1b">MiniCPM-V 4.7 1B · Q4_K_M</option><option value="35b">MiniCPM-V 4.7 35B-A3B · Q4_K_M</option></select><p class="hint" id="managedModelHint" role="status">正在检查本地权重…</p><progress id="managedModelProgress" aria-label="模型下载进度" hidden></progress><div class="actions"><button class="light-button" id="btnDownloadModel" disabled>下载模型</button><button class="light-button" id="btnStartModel" disabled>启动并使用</button><button class="light-button" id="btnStopModel" disabled>停止</button></div></div><div class="field"><label for="modelBaseUrl">服务地址</label><input id="modelBaseUrl" type="url" placeholder="http://127.0.0.1:8080/v1"></div><div class="field"><label for="modelName">模型名称</label><input id="modelName" placeholder="minicpm-v4.7-35b-a3b-q4"></div><div class="field"><label for="btnInstallTools">本地工具</label><button class="light-button" id="btnInstallTools">下载 Tectonic 0.17.0（官方 Release）</button><button class="light-button" id="btnInstallPoppler" style="margin-left:6px">安装 Poppler（macOS / Windows）</button><p class="hint" id="installToolsHint">仅在点击时执行：Tectonic 从官方 Release 下载并校验 SHA256；Poppler 在 macOS 经 Homebrew 安装、在 Windows 下载固定版本便携包并校验 SHA256（GPL-2+，进程调用）。Linux 请用系统包管理器。</p></div><p class="hint" id="configStatus"></p><div class="actions"><button class="light-button" id="btnSettingsClose">取消</button><button class="light-button" id="btnTestModel">检查连接</button><button class="act star" id="btnSettingsSave">保存设置</button></div></dialog>
+<dialog id="settingsDialog"><h2>本地模型</h2><p class="hint">在此连接本机 MiniCPM。可在 Agent 面板为单次修复开启云端辅助。</p><div class="field" id="managedModelField"><label for="managedModel">Studio 管理的模型</label><select id="managedModel" aria-describedby="managedModelHint"><option value="1b">MiniCPM-V 4.7 1B · Q4_K_M</option><option value="35b">MiniCPM-V 4.7 35B-A3B · Q4_K_M</option></select><p class="hint" id="managedModelHint" role="status">正在检查本地权重…</p><progress id="managedModelProgress" aria-label="模型下载进度" hidden></progress><div class="actions"><button class="light-button" id="btnDownloadModel" disabled>下载模型</button><button class="light-button" id="btnStartModel" disabled>启动并使用</button><button class="light-button" id="btnStopModel" disabled>停止</button></div></div><div class="field"><label for="modelBaseUrl">服务地址</label><input id="modelBaseUrl" type="url" placeholder="http://127.0.0.1:8080/v1"></div><div class="field"><label for="modelName">模型名称</label><input id="modelName" placeholder="minicpm-v4.7-35b-a3b-q4"></div><div class="field"><label for="btnInstallTools">本地工具</label><button class="light-button" id="btnInstallTools">下载 Tectonic 0.17.0（官方 Release）</button><button class="light-button" id="btnInstallPoppler" style="margin-left:6px">安装 Poppler（macOS / Windows）</button><p class="hint" id="installToolsHint">仅在点击时执行：Tectonic 从官方 Release 下载并校验 SHA256；Poppler 在 macOS 经 Homebrew 安装、在 Windows 下载固定版本便携包并校验 SHA256（GPL-2+，进程调用）。Linux 请用系统包管理器。</p></div><p class="hint" id="configStatus"></p><div class="actions"><button class="light-button" id="btnSettingsClose">取消</button><button class="light-button" id="btnTestModel">检查连接</button><button class="act star" id="btnSettingsSave">保存设置</button></div></dialog>
 <dialog id="ocrDialog" aria-labelledby="ocrDialogTitle"><div class="dialog-heading"><h2 id="ocrDialogTitle">审阅识别结果</h2></div><p class="hint">对照导入原图检查公式和正文。识别结果不会自动覆盖现有文档。</p><div class="field"><label for="ocrName">新文档名称</label><input id="ocrName" value="识别文档.tex"></div><div class="ocr-review-grid"><figure class="ocr-source-panel"><figcaption><label for="ocrSourcePage">导入原图</label><select id="ocrSourcePage" disabled></select></figcaption><div class="ocr-source-pane"><p class="hint" id="ocrSourceStatus" role="status">尚未加载原图。</p><div class="ocr-source-image" id="ocrSourceImage"></div></div></figure><div class="field ocr-candidate-field"><select id="ocrEditMode" aria-label="校订范围" hidden><option value="page">逐页校订</option><option value="document">编辑合并全文</option></select>
 <label id="ocrPageLabel" for="ocrPageBody" hidden>本页 LaTeX 正文</label><textarea id="ocrPageBody" hidden></textarea>
 <label id="ocrDocumentLabel" for="ocrCandidate">LaTeX 候选</label><textarea id="ocrCandidate"></textarea></div></div><div class="field" id="ocrPageSplitField" hidden><fieldset id="ocrPageList" aria-label="要保存的页面"></fieldset><p class="hint" id="ocrSelectionHint"></p></div><div class="actions"><button class="light-button" id="btnOcrMore" hidden>继续识别后续页</button></div><div class="actions"><button class="light-button" id="btnOcrCancel">取消</button><button class="light-button" id="btnOcrSplit" hidden>按页拆分为多文档</button><button class="act star" id="btnOcrCreate">新建文档</button></div></dialog>
@@ -479,8 +486,25 @@ $("btnCompile").onclick = () => compilePreview(currentContent());
 
 $("btnAnalyze").onclick = () => analyze({reveal:true}).catch(error=>{warn(error);$('joblog').textContent=error.message;toggleBottomPanel('log',true,$('btnAnalyze'));});
 
+function resetCloudAssist() {
+  $("cloudAssist").checked = false;
+  $("cloudAssistKey").value = "";
+  $("cloudAssistKeyField").hidden = true;
+}
+resetCloudAssist();
+$("cloudAssist").onchange = () => {
+  if ($("cloudAssist").checked) $("cloudAssistKeyField").hidden = false;
+  else resetCloudAssist();
+};
 $("btnFix").onclick = async () => {
   if (busy || !curName) return;
+  const cloudEnabled = $("cloudAssist").checked === true;
+  const cloudOptions = cloudEnabled ? {cloud_assist:true, cloud_api_key:$("cloudAssistKey").value.trim()} : {};
+  if (cloudEnabled && !cloudOptions.cloud_api_key) {
+    toast("请填写面壁 API Key，或关闭本次云端辅助。", true);
+    $("cloudAssistKey").focus();
+    return;
+  }
   showCenter("edit"); invalidatePreview("正在生成候选…");
   const repairPreviewEpoch = previewEpoch;
   busy = true; editor.updateOptions({readOnly:true}); $("btnUpload").disabled = true;
@@ -492,8 +516,9 @@ $("btnFix").onclick = async () => {
     preFix = source.content; lastResult = null; lastCandidateSource = null;
     const d0 = await j(`/api/studio/fix?token=${encodeURIComponent(T)}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: curName, content: preFix, planner_mode: $("plannerMode").checked === true, skill_selection: $("skillSelection").checked === true })
+      body: JSON.stringify({ name: curName, content: preFix, planner_mode: $("plannerMode").checked === true, skill_selection: $("skillSelection").checked === true, ...cloudOptions })
     });
+    if (cloudEnabled) resetCloudAssist();
     activeJob=d0.job; $("btnCancel").classList.remove("hide"); $("btnCancel").disabled=false;
     let done = false;
     while (!done) {
@@ -828,6 +853,7 @@ $("btnReport").onclick = () => {
   const reportName = lastResultName || curName || "document.tex";
   const report = ["# TeXada Studio 质检报告", "", `文档：${reportName}`,
     `实际模型请求：${r.model_calls ?? "未记录"}；模型：${r.model || (r.model_calls === 0 ? "本次未调用" : "未核实实际调用模型")}；耗时：${typeof r.elapsed_seconds === "number" ? r.elapsed_seconds + " 秒" : "未记录"}`,
+    `面壁云端辅助：请求 ${r.cloud_calls ?? 0} 次，进入审阅 ${r.cloud_edits ?? 0} 处`,
     `Skill 指令：${r.skill_mode || "旧记录未记录"}`,
     `受限规划：${r.planner_mode ? "开启" : "关闭"}；拒绝动作：${r.planner?.rejected ?? 0}`,
     `模型选 Skill：${r.skill_selection ? "开启" : "关闭"}；选择拒绝：${r.planner?.selection_rejections ?? 0}`,
@@ -1020,6 +1046,8 @@ function syncLocalToolControls(tools = {}) {
 }
 function displayConfig(config, preserveDraft=false) {
   studioConfig=config;
+  $("cloudAssistControls").hidden = config.local_mode === false;
+  if (config.local_mode === false) resetCloudAssist();
   if (typeof config.model_available === "boolean") {
     lastProbedModel={base_url:config.base_url,model:config.model,model_available:config.model_available};
   }

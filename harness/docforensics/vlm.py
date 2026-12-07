@@ -366,10 +366,11 @@ class OpenAICompatibleProvider:
     """
 
     name = "openai-compatible"
+    force_no_thinking = False
 
     def __init__(self, base="http://127.0.0.1:18147/v1", model="minicpm-v4.7-35b-a3b-q4", *,
                  skill_mode="off", skill_root=None, seed=0, max_tokens=300,
-                 formula_response_format="text"):
+                 formula_response_format="text", api_key=None, opener=None):
         if formula_response_format not in {"text", "json_schema"}:
             raise ValueError("invalid_formula_response_format")
         self.formula_response_format = formula_response_format
@@ -383,7 +384,8 @@ class OpenAICompatibleProvider:
             raise ValueError("invalid_max_tokens")
         self.base = base.strip().rstrip("/")
         self.endpoint = _chat_endpoint(self.base)
-        self._api_key = os.environ.get("VLM_API_KEY", "").strip()
+        self._api_key = (os.environ.get("VLM_API_KEY", "") if api_key is None else api_key).strip()
+        self._opener = opener
         if "\r" in self._api_key or "\n" in self._api_key:
             raise ValueError("invalid_provider_config")
         self.model = model.strip()
@@ -422,7 +424,7 @@ class OpenAICompatibleProvider:
                 "parameters": {"temperature": 0, "seed": self.seed, "max_tokens": self.max_tokens,
                                "timeout_seconds": 120,
                                "formula_response_format": self.formula_response_format,
-                               **({"enable_thinking": False} if self.disable_thinking else {})},
+                               **({"enable_thinking": False} if self.disable_thinking or self.force_no_thinking else {})},
                 "implementation_sha256": _implementation_hashes()}
 
     def _new_trace(self, operation):
@@ -446,7 +448,7 @@ class OpenAICompatibleProvider:
                    "messages": messages,
                    "temperature": 0, "max_tokens": self.max_tokens, "seed": self.seed,
                    "stream": False}
-        if self.disable_thinking:
+        if self.disable_thinking or self.force_no_thinking:
             payload["chat_template_kwargs"] = {"enable_thinking": False}
         # Formula-only experiment: planner/selection calls use their own schemas.
         if (self.formula_response_format == "json_schema"
@@ -465,7 +467,8 @@ class OpenAICompatibleProvider:
                                      data=_canonical(payload).encode("utf-8"),
                                      headers=headers)
         self.last_trace.update(model_called=True, model_calls=1)
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        open_request = self._opener.open if self._opener is not None else urllib.request.urlopen
+        with open_request(req, timeout=timeout) as response:
             raw = response.read(RESPONSE_BYTES_LIMIT + 1)
         if len(raw) > RESPONSE_BYTES_LIMIT:
             raise _ResponseTooLarge()
