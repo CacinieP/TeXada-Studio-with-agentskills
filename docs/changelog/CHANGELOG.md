@@ -1,8 +1,12 @@
 # Changelog
 
-> 中文版本矩阵、各版本独立发布说明与子模块变更索引见 **[版本发布与变更日志总览](README.md)**；最新正式版说明见 **[TeXada Studio v0.1.5](../releases/v0.1.5.md)**。
+> 中文版本矩阵、各版本独立发布说明与子模块变更索引见 **[版本发布与变更日志总览](README.md)**；最新正式版说明见 **[TeXada Studio v0.1.6](../releases/v0.1.6.md)**。
 
-## Unreleased
+## 0.1.6 — 2026-12-07
+
+- Add per-job ModelBest MiniCPM5-15B-A2.5B assistance for unresolved formula fragments, with local validation, offline compilation and review before adoption (#113).
+- Restore inline math boundaries in editable OCR candidates for isolated simple equations while retaining the original transcription and image (#113).
+- Bundle offline fonts for standard article sizes, including large headings (#109).
 
 - Multi-page OCR review keeps page corrections when merging or splitting selected pages. Custom edits to the combined document can be saved separately (#107).
 
