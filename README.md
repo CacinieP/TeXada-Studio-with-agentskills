@@ -1,6 +1,6 @@
 # TeXada Studio 用户手册
 
-[English Manual](README.en.md) · [下载最新版 v0.1.5](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [版本变更记录](docs/changelog/README.md) · [排错指南](docs/troubleshooting.md) · [系统架构](docs/architecture/README.md) · [全部文档](docs/index.md)
+[English Manual](README.en.md) · [下载最新版 v0.1.6](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [版本变更记录](docs/changelog/README.md) · [排错指南](docs/troubleshooting.md) · [系统架构](docs/architecture/README.md) · [全部文档](docs/index.md)
 
 **TeXada Studio** 是一款完全运行在你自己电脑上的 **本地 LaTeX 写作、图片/PDF 识别导入与智能审阅工作台**。
 
@@ -125,7 +125,7 @@ TeXada Studio 严格遵循 **「先检查 → 生成对比候选 → 你点头�
 
 对于形如 `First page: a+1=3.` 的单行纯文本 OCR 候选，Studio 会在本机补齐行内公式定界符，保留原始转写供对照。
 
-**可选的面壁云端辅助**。在 Agent 面板勾选「本次允许面壁云端辅助」，输入面壁 API Key，再点击「生成修复候选」。Studio 先在本地检查和修复，最多把 3 条仍待修复的公式内容发送到面壁的 MiniCPM5-15B-A2.5B，每条最多 512 字符。原页图像、PDF 与整篇文稿保存在本机。云端修改通过本地语法、来源保留检查及离线编译后进入差异审阅。密钥只在本次请求中使用，下一次任务要重新勾选。面壁不可用时仍保留本地结果。已安装 v0.1.5 的用户需使用含此功能的源码或后续发行版。
+**可选的面壁云端辅助**。在 Agent 面板勾选「本次允许面壁云端辅助」，输入面壁 API Key，再点击「生成修复候选」。Studio 先在本地检查和修复，最多把 3 条仍待修复的公式内容发送到面壁的 MiniCPM5-15B-A2.5B，每条最多 512 字符。原页图像、PDF 与整篇文稿保存在本机。云端修改通过本地语法、来源保留检查及离线编译后进入差异审阅。密钥只在本次请求中使用，下一次任务要重新勾选。面壁不可用时仍保留本地结果。此功能自 v0.1.6 起随桌面版提供。
 
 ### 1. 一键下载并启动内置本地模型（推荐）
 
@@ -195,7 +195,7 @@ TeXada Studio 严格遵循 **「先检查 → 生成对比候选 → 你点头�
 ## 进阶文档与开源许可
 
 - **使用与部署**：[本地部署与开发指南](docs/local-studio.md) · [安装与使用排错](docs/troubleshooting.md) · [AgentSkills 使用说明](docs/agent-skills.md) · [CLI 批处理手册](harness/README.md)
-- **版本与更新**：[版本发布与变更总览](docs/changelog/README.md) · [完整 CHANGELOG](docs/changelog/CHANGELOG.md) · [最新 v0.1.5 发布说明](docs/releases/v0.1.5.md)
+- **版本与更新**：[版本发布与变更总览](docs/changelog/README.md) · [完整 CHANGELOG](docs/changelog/CHANGELOG.md) · [最新 v0.1.6 发布说明](docs/releases/v0.1.6.md)
 - **架构与设计**：[系统架构与设计总览](docs/architecture/README.md) · [AgentSkills 技术设计报告](docs/architecture/skills-technical-report.md) · [受限规划器](docs/architecture/constrained-planner.md) · [多 Skill 选择](docs/architecture/skill-selection.md) · [全部文档总索引](docs/index.md)
 - **验证与协作**：[当前验证记录](docs/current-validation.md) · [可复核源码包](docs/source-package.md) · [参与贡献](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [求助支持](SUPPORT.md)
 

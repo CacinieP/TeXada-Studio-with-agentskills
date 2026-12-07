@@ -1,6 +1,6 @@
 # TeXada Studio User Manual
 
-[中文用户手册](README.md) · [Download Latest v0.1.5](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [Changelog & Releases](docs/changelog/README.md) · [Troubleshooting](docs/troubleshooting.md) · [System Architecture](docs/architecture/README.md) · [Documentation Index](docs/index.md)
+[中文用户手册](README.md) · [Download Latest v0.1.6](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [Changelog & Releases](docs/changelog/README.md) · [Troubleshooting](docs/troubleshooting.md) · [System Architecture](docs/architecture/README.md) · [Documentation Index](docs/index.md)
 
 **TeXada Studio** is a **local, privacy-first LaTeX writing, image/PDF import, and AI-assisted review workspace** that runs entirely on your own computer.
 
@@ -123,7 +123,7 @@ In **Settings → Local Model**, select a model profile matching your machine's 
 
 For a single plain OCR line such as `First page: a+1=3.`, Studio inserts inline math delimiters locally and preserves the raw transcription for review.
 
-**Optional ModelBest cloud assistance.** In the Agent panel, enable cloud assistance for this job, enter your ModelBest API key, and generate repair candidates. After local processing, Studio may send up to three unresolved formula bodies (512 characters each) to MiniCPM5-15B-A2.5B. Page images, PDFs, and full document text stay on the device. A candidate must pass local syntax checks, source-preservation checks, and offline compilation before entering review. The key is used for that job only. If the service is unavailable, Studio keeps the local result. This feature requires the updated source or a release containing it.
+**Optional ModelBest cloud assistance.** In the Agent panel, enable cloud assistance for this job, enter your ModelBest API key, and generate repair candidates. After local processing, Studio may send up to three unresolved formula bodies (512 characters each) to MiniCPM5-15B-A2.5B. Page images, PDFs, and full document text stay on the device. A candidate must pass local syntax checks, source-preservation checks, and offline compilation before entering review. The key is used for that job only. If the service is unavailable, Studio keeps the local result. Desktop packages include this option starting with v0.1.6.
 
 If you already run Ollama or `llama-server` locally, enter its loopback URL (for example `http://127.0.0.1:11434/v1` or `http://127.0.0.1:18147/v1`) and model name in **Settings → Local Model**, click **Check Connection**, and click **Save Settings**. Only `127.0.0.1` / `localhost` loopback endpoints are accepted; cloud URLs are rejected by design.
 
@@ -169,7 +169,7 @@ For detailed troubleshooting, see the [Installation & Usage Troubleshooting Guid
 ## Documentation & License
 
 - **Guides & CLI**: [Local Deployment Guide](docs/local-studio.md) · [Troubleshooting](docs/troubleshooting.md) · [AgentSkills Guide](docs/agent-skills.md) · [CLI Harness](harness/README.md)
-- **Releases & Changelog**: [Release & Changelog Hub](docs/changelog/README.md) · [Full CHANGELOG](docs/changelog/CHANGELOG.md) · [v0.1.5 Release Notes](docs/releases/v0.1.5.md)
+- **Releases & Changelog**: [Release & Changelog Hub](docs/changelog/README.md) · [Full CHANGELOG](docs/changelog/CHANGELOG.md) · [v0.1.6 Release Notes](docs/releases/v0.1.6.md)
 - **System Architecture**: [Architecture Overview](docs/architecture/README.md) · [AgentSkills Technical Report](docs/architecture/skills-technical-report.md) · [Constrained Planner](docs/architecture/constrained-planner.md) · [Skill Selection](docs/architecture/skill-selection.md) · [Full Documentation Index](docs/index.md)
 - **Governance & Packaging**: [Source Package Verification](docs/source-package.md) · [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Support](SUPPORT.md)
 
