@@ -33,7 +33,7 @@ DESKTOP = REPO_ROOT / "desktop"
 TECTONIC = Path.home() / ".texada" / "bin" / "tectonic.exe"
 POPPLER_BIN_DEFAULT = Path.home() / ".texada" / "Library" / "bin"
 
-APP_VERSION = "0.1.6"
+APP_VERSION = "0.1.7"
 FILE_VERSION_TUPLE = tuple(int(part) for part in APP_VERSION.split(".")) + (0,)
 
 LLAMA_WINDOWS_TAG = "b12631"
