@@ -1006,6 +1006,23 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   assert.equal(get('logPane').classList.contains('hide'),false);
   assert.match(get('joblog').innerHTML,/persistent failed-fix details/);
   assert.match(get('joblog').innerHTML,/fixture repair failed/);
+  const cloudRequests=[];
+  context.cloudFixWire=async (url, options)=>{
+    if (url.includes('/fix?')) cloudRequests.push(JSON.parse(options.body));
+    return context.failedFixWire(url, options);
+  };
+  run('j=cloudFixWire');
+  assert.equal(get('cloudAssist').checked,false);
+  await pageFixHandler();
+  assert.equal('cloud_api_key' in cloudRequests.at(-1),false);
+  get('cloudAssist').checked=true; get('cloudAssist').onchange();
+  assert.equal(get('cloudAssistKeyField').hidden,false);
+  get('cloudAssistKey').value='fixture-temporary';
+  await pageFixHandler();
+  assert.equal(cloudRequests.at(-1).cloud_assist,true);
+  assert.equal(cloudRequests.at(-1).cloud_api_key,'fixture-temporary');
+  assert.equal(get('cloudAssist').checked,false);
+  assert.equal(get('cloudAssistKey').value,'');
   context.failedHistoryWire=async()=>({done:true,error:'fixture historical failure',log:['persistent historical failure details']});
   run("j=failedHistoryWire;toggleBottomPanel('log',false);");
   await pageRestoreJob('e'.repeat(32),'check.tex');

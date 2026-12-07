@@ -229,10 +229,24 @@ def _candidate_text(value):
     return value
 
 
+# Match an isolated plain-text equation. Keep raw OCR text in the evidence record.
+_OCR_TERM = r"(?:[A-Za-z]|\d{1,12})"
+_OCR_SIDE = rf"{_OCR_TERM}(?:[ \t]*[+\-*/][ \t]*{_OCR_TERM}){{0,8}}"
+_OCR_INLINE = re.compile(
+    rf"(?P<label>(?:[A-Za-z\u3400-\u9fff][A-Za-z\u3400-\u9fff \t]{{0,48}}[:：][ \t]*)?)"
+    rf"(?P<formula>{_OCR_SIDE}[ \t]*=[ \t]*{_OCR_SIDE})(?P<end>[.。]?)"
+)
+
+
 def _page_body(text):
     """单页转写的正文:剥离整文档骨架,保留可合并的正文内容。"""
     match = re.search(r"\\begin\s*\{document\}(.*?)\\end\s*\{document\}", text, re.S)
-    return (match.group(1).strip() if match else text).strip()
+    body = (match.group(1).strip() if match else text).strip()
+    if len(body) <= 256 and (equation := _OCR_INLINE.fullmatch(body)):
+        formula = equation.group("formula")
+        if re.search("[a-zA-Z]", formula):
+            return equation["label"] + "$" + formula + "$" + equation["end"]
+    return body
 
 
 def _document(candidate_pages):

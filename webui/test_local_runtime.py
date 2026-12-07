@@ -537,5 +537,18 @@ class LocalRuntimeTest(unittest.TestCase):
         self.assertEqual(pdfinfo_call.kwargs.get("errors"), "replace")
 
 
+
+
+class OcrInlineBoundaryTest(unittest.TestCase):
+    def test_single_line_plain_equation_enters_editable_math(self):
+        from local_runtime import _document, _page_body
+        raw = 'First page: a+1=3.'
+        expected = 'First page: $a+1=3$.'
+        self.assertEqual(_page_body(raw), expected)
+        self.assertIn(expected, _document([{"page": 1, "text": raw}]))
+        for body in [expected, 'a+1=3 or a+1=8', 'cost: 1=1.', 'URL: x=1&y=2', 'Code:\na+1=3.']:
+            self.assertEqual(_page_body(body), body)
+
+
 if __name__ == "__main__":
     unittest.main()

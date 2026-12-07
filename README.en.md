@@ -4,7 +4,7 @@
 
 **TeXada Studio** is a **local, privacy-first LaTeX writing, image/PDF import, and AI-assisted review workspace** that runs entirely on your own computer.
 
-It brings together LaTeX editing, offline CJK-ready PDF compilation and preview, formula/table/cleanup diagnostics, and side-by-side repair review in a single window. Your documents, builds, and local AI inference stay on your machine—**no cloud account, no internet requirement, and no external data uploads**.
+It brings together LaTeX editing, offline CJK-ready PDF compilation and preview, formula/table/cleanup diagnostics, and side-by-side repair review in a single window. Recognition, repair, and compilation run locally by default and work offline. You can enable ModelBest cloud assistance for an individual repair job.
 
 ![TeXada Studio Workspace Overview](docs/images/studio-overview.png)
 
@@ -120,6 +120,10 @@ In **Settings → Local Model**, select a model profile matching your machine's 
 | **MiniCPM-V 4.7 35B-A3B (`Q4_K_M`)** | ~**22.3 GB** | **64 GB+** | High-memory workstations handling dense page transcriptions and complex repairs |
 
 ### 5.2 Connect an Existing Local Ollama or llama.cpp Server
+
+For a single plain OCR line such as `First page: a+1=3.`, Studio inserts inline math delimiters locally and preserves the raw transcription for review.
+
+**Optional ModelBest cloud assistance.** In the Agent panel, enable cloud assistance for this job, enter your ModelBest API key, and generate repair candidates. After local processing, Studio may send up to three unresolved formula bodies (512 characters each) to MiniCPM5-15B-A2.5B. Page images, PDFs, and full document text stay on the device. A candidate must pass local syntax checks, source-preservation checks, and offline compilation before entering review. The key is used for that job only. If the service is unavailable, Studio keeps the local result. This feature requires the updated source or a release containing it.
 
 If you already run Ollama or `llama-server` locally, enter its loopback URL (for example `http://127.0.0.1:11434/v1` or `http://127.0.0.1:18147/v1`) and model name in **Settings → Local Model**, click **Check Connection**, and click **Save Settings**. Only `127.0.0.1` / `localhost` loopback endpoints are accepted; cloud URLs are rejected by design.
 
