@@ -1091,8 +1091,8 @@ def _cleanup_problems(content: str):
 def _analyze(content: str):
     fp = _formula_problems(content)
     tp = _table_problems(content)
-    cp = _cleanup_problems(content)
-    return fp + tp + cp
+    report = inspect_tex_cleanup(content)
+    return fp + tp + report["problems"] + report["structure_problems"]
 
 
 def _formula_repair_context(attempt, check, previous_candidate=None, rejection_reason=None):
@@ -1901,6 +1901,8 @@ def _planned_problems(summary, content=None):
                              "line": post_line_by_id.get(node_id, node.get("line", 1)),
                              "status": "NEEDS_HUMAN",
                              "reason": node.get("human_reason", "planner_unresolved")})
+    if isinstance(content, str):
+        problems.extend(inspect_tex_cleanup(content)["structure_problems"])
     return problems + _math_boundary_problems(diagnostics)
 
 
@@ -2335,6 +2337,7 @@ def studio_analyze(token: str = Query(""), name: str = Query(""), body: dict = N
     return {"problems": problems,
             "summary": {"formula": sum(1 for p in problems if p["type"] == "formula"),
                         "table": sum(1 for p in problems if p["type"] == "table_total"),
+                        "structure": sum(1 for p in problems if p["type"] == "structure"),
                         "cleanup": sum(1 for p in problems if p["type"] == "cleanup")}}
 
 
