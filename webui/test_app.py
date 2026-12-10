@@ -10,6 +10,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+import urllib.parse
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -50,6 +51,43 @@ class AppTest(unittest.TestCase):
     def test_tools_install_requires_token(self):
         response = self.client.post("/api/studio/tools/install")
         self.assertEqual(response.status_code, 401)
+
+    def test_artifact_routes_reject_separator_variants_and_non_contained_paths(self):
+        """Issue #117: a flat name must never escape its artifact directory."""
+        render, crops = self.base / "render", self.base / "crops"
+        render.mkdir()
+        crops.mkdir()
+        (render / "f-001-1-rep-abc123.png").write_bytes(b"png")
+        (crops / "deadbeef.png").write_bytes(b"crop")
+        outside = self.base / "outside.txt"
+        outside.write_text("secret")
+        try:
+            (render / "escape.png").symlink_to(outside)
+            escaping_symlink = True
+        except (OSError, NotImplementedError):  # Windows without symlink privileges
+            escaping_symlink = False
+        with patch.multiple(studio, RENDER=str(render), STATE=str(self.base)):
+            self.assertEqual(self.client.get("/api/render-img/f-001-1-rep-abc123.png",
+                                             params=self.auth).content, b"png")
+            self.assertEqual(self.client.get("/api/crops/deadbeef.png",
+                                             params=self.auth).content, b"crop")
+            # Backslash, drive-letter and UNC forms are Windows path syntax, not names.
+            for name in ("..", "../outside.txt", "..\\outside.txt", "/etc/passwd",
+                         "C:\\outside.txt", "\\outside.txt", "\\\\server\\share\\outside.txt",
+                         "bad\x00name.png", "", "escape.png"):
+                for route in ("render-img", "crops"):
+                    with self.subTest(route=route, name=name):
+                        quoted = urllib.parse.quote(name, safe="")
+                        response = self.client.get(f"/api/{route}/{quoted}", params=self.auth)
+                        self.assertIn(response.status_code, (400, 404), response.text)
+                        self.assertNotIn(b"secret", response.content)
+            if escaping_symlink:
+                escaped = self.client.get("/api/render-img/escape.png", params=self.auth)
+                self.assertEqual(escaped.status_code, 404, escaped.text)
+                self.assertNotIn(b"secret", escaped.content)
+            # A rejected name is never served, even when a same-named file exists.
+            self.assertEqual(self.client.get("/api/render-img/none.png",
+                                             params=self.auth).status_code, 404)
 
     def test_tools_install_installs_tectonic_and_activates_it_in_session(self):
         original = os.environ.get("TECTONIC")
