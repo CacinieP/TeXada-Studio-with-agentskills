@@ -749,6 +749,34 @@ class VerificationFailureTest(unittest.TestCase):
         with patch.object(studio.subprocess, 'run', side_effect=subprocess.TimeoutExpired('verify', 30)):
             self.assertEqual(studio._verify_formula('x')['status'], 'NEEDS_ENV')
 
+    def test_one_checker_failure_does_not_disable_other_formulas(self):
+        """Issue #119: NEEDS_ENV is scoped to the formula whose check failed."""
+        content = r"First $a_$ and second $\frac{a}{b$ formula." + "\n"
+        statuses = []
+
+        def fake_verify(latex):
+            statuses.append(latex)
+            if len(statuses) == 1:
+                return {'status': 'NEEDS_ENV', 'reason': '公式检查器不可用，请检查 SymPy / antlr 依赖与服务日志'}
+            return {'status': 'RETRY', 'reason': 'duplicate_script'}
+
+        class Provider:
+            name = "scoped-checker"
+            last_trace = {"model_calls": 1, "reason": "ok"}
+            def fingerprint(self):
+                return {"kind": "scoped-checker"}
+            def repair_formula(self, node, **kwargs):
+                return node['data']['latex']
+
+        log = []
+        with patch.object(studio, '_verify_formula', side_effect=fake_verify):
+            studio._apply_fixes(content, log, provider=Provider())
+        self.assertEqual(statuses[:2], ['a_', r'\frac{a}{b'], statuses)
+        joined = "\n".join(log)
+        self.assertIn('f-001-1 未获得检查结果', joined)
+        self.assertNotIn('f-001-2 未获得检查结果', joined)
+        self.assertIn('f-001-2 模型保持原文放弃修复', joined)
+
     def test_environment_failure_never_calls_model_or_changes_text(self):
         content = 'Original $a_$ text.\n'
         with patch.object(studio, '_verify_formula', return_value={'status': 'NEEDS_ENV'}), \
