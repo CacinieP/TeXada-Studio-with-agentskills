@@ -295,15 +295,30 @@ def render(node_id: str, token: str = Query("")):
     }
 
 
+def _contained_file(root, name, missing_detail):
+    """Resolve one flat artifact name inside ``root``; never escape it (issue #117).
+
+    A plain substring check for ``/`` is not enough: on Windows a backslash, a
+    drive letter or a UNC prefix makes ``os.path.join`` return an absolute path
+    outside the artifact directory. Validate the name, then confirm the resolved
+    file still sits directly under ``root`` so no separator variant can escape.
+    """
+    if (not isinstance(name, str) or not name or len(name) > 255
+            or name in {".", ".."} or ".." in name
+            or any(char in name for char in ("/", "\\", ":", "\x00"))
+            or any(ord(char) < 32 or ord(char) == 127 for char in name)):
+        raise HTTPException(status_code=400, detail="bad name")
+    base = Path(root).resolve()
+    path = (base / Path(name)).resolve()
+    if path.is_symlink() or path.parent != base or not path.is_file():
+        raise HTTPException(status_code=404, detail=missing_detail)
+    return path
+
+
 @app.get("/api/render-img/{name}")
 def render_img(name: str, token: str = Query("")):
     _guard(token)
-    if "/" in name or ".." in name:
-        raise HTTPException(status_code=400, detail="bad name")
-    path = os.path.join(RENDER, name)
-    if not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="no render")
-    return FileResponse(path)
+    return FileResponse(_contained_file(RENDER, name, "no render"))
 
 
 @app.get("/")
@@ -381,12 +396,7 @@ def report(token: str = Query("")):
 @app.get("/api/crops/{name}")
 def crops(name: str, token: str = Query("")):
     _guard(token)
-    if "/" in name or ".." in name:
-        raise HTTPException(status_code=400, detail="bad name")
-    path = os.path.join(STATE, "crops", name)
-    if not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="no crop")
-    return FileResponse(path)
+    return FileResponse(_contained_file(os.path.join(STATE, "crops"), name, "no crop"))
 
 
 # ============ Studio：VS Code 风格编辑器 + Skill 一键修复 ============
