@@ -767,6 +767,19 @@ def _structural_delimiter_insertion(original, before, after):
     return True
 
 
+def parser_coverage_failure(check):
+    """True when the checker failed only because the scalar parser cannot read the notation.
+
+    ``verify.py`` reports ``scope="parser"`` for lexically complete formulas that
+    SymPy cannot interpret (sets, intervals, probability notation, ...). No
+    source-preserving repair exists for that class: the deterministic patch has
+    no delimiter deficit to close and structural insertion requires one, so the
+    host must keep the source for human review instead of requesting a model.
+    """
+    return (isinstance(check, dict) and check.get("status") == "RETRY"
+            and check.get("scope") == "parser")
+
+
 def assess_candidate(original, candidate):
     """Authorize unchanged source, deterministic patches, or pure structural delimiter insertions.
 

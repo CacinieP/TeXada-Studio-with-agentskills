@@ -170,21 +170,30 @@ def _lexical_error(latex: str):
     return err
 
 
-def check(latex: str):
-    """返回 (status, reason)。"""
+def check_detail(latex: str):
+    """返回 {"status", "reason", "scope"}。
+
+    ``scope`` 让宿主区分三类失败（issue #116）：
+    - ``lexical``：定界符/上下标等词法缺口，结构补全可能修好；
+    - ``parser``：词法完整但 SymPy 覆盖不到的写法（集合、区间、概率记法……），
+      任何保真修复都不存在，宿主应转人工而不是请求模型；
+    - ``internal``：检查器自身超限/异常，不是原文的语法问题；
+    - ``environment``：缺少依赖；
+    - ``parsed``：解析成功。
+    """
     if not isinstance(latex, str):
-        return "NEEDS_HUMAN", "bad_input"
+        return {"status": "NEEDS_HUMAN", "reason": "bad_input", "scope": "input"}
     latex = _strip_formula(latex)
     if not latex:
-        return "RETRY", "empty latex"
+        return {"status": "RETRY", "reason": "empty latex", "scope": "lexical"}
     try:
         from sympy.parsing.latex import parse_latex
     except ImportError as e:
-        return "NEEDS_ENV", f"missing dependency: {e.name}"
+        return {"status": "NEEDS_ENV", "reason": f"missing dependency: {e.name}", "scope": "environment"}
 
     lexical = _lexical_error(latex)
     if lexical:
-        return "RETRY", f"lexical error: {lexical}"
+        return {"status": "RETRY", "reason": f"lexical error: {lexical}", "scope": "lexical"}
 
     try:
         # Validate original delimiters first. ANTLR skips sizing commands, so its
@@ -193,13 +202,21 @@ def check(latex: str):
         normalized = re.sub(r"\\(?:left|right)(?![A-Za-z@])", "", latex).strip()
         expr = parse_latex(normalized, strict=True)
     except ImportError as e:
-        return "NEEDS_ENV", f"missing parser dependency: {e}"
+        return {"status": "NEEDS_ENV", "reason": f"missing parser dependency: {e}", "scope": "environment"}
+    except (RecursionError, MemoryError) as e:  # 检查器超限，不是原文错误
+        return {"status": "NEEDS_HUMAN", "reason": f"checker_limit: {type(e).__name__}: {e}", "scope": "internal"}
     except Exception as e:  # antlr/LaTeX ParseException 及其包装
-        return "RETRY", f"parse error: {type(e).__name__}: {e}"
+        return {"status": "RETRY", "reason": f"parse error: {type(e).__name__}: {e}", "scope": "parser"}
 
     if expr is None:
-        return "RETRY", "parser returned None"
-    return "OK", ""
+        return {"status": "RETRY", "reason": "parser returned None", "scope": "parser"}
+    return {"status": "OK", "reason": "", "scope": "parsed"}
+
+
+def check(latex: str):
+    """返回 (status, reason)；保留原有二元返回契约。"""
+    detail = check_detail(latex)
+    return detail["status"], detail["reason"]
 
 
 def main() -> int:
@@ -208,9 +225,9 @@ def main() -> int:
     code = EXIT_OK
 
     if args:
-        status, reason = check(" ".join(args))
-        out.write(json.dumps({"id": "argv", "status": status, "reason": reason}) + "\n")
-        return 2 if status == "NEEDS_ENV" else 1 if status == "NEEDS_HUMAN" else code
+        detail = check_detail(" ".join(args))
+        out.write(json.dumps({"id": "argv", **detail}) + "\n")
+        return 2 if detail["status"] == "NEEDS_ENV" else 1 if detail["status"] == "NEEDS_HUMAN" else code
 
     for line in sys.stdin:
         line = line.strip()
@@ -219,18 +236,20 @@ def main() -> int:
         try:
             rec = json.loads(line)
         except json.JSONDecodeError as e:
-            out.write(json.dumps({"id": None, "status": "NEEDS_HUMAN", "reason": "bad_input", "detail": str(e)}) + "\n")
+            out.write(json.dumps({"id": None, "status": "NEEDS_HUMAN", "reason": "bad_input",
+                                  "scope": "input", "detail": str(e)}) + "\n")
             code = max(code, 1)
             continue
         if not isinstance(rec, dict):
-            out.write(json.dumps({"id": None, "status": "NEEDS_HUMAN", "reason": "bad_input", "detail": "record must be an object"}) + "\n")
+            out.write(json.dumps({"id": None, "status": "NEEDS_HUMAN", "reason": "bad_input",
+                                  "scope": "input", "detail": "record must be an object"}) + "\n")
             code = max(code, 1)
             continue
-        status, reason = check(rec.get("latex"))
-        out.write(json.dumps({"id": rec.get("id"), "status": status, "reason": reason}) + "\n")
-        if status == "NEEDS_ENV":
+        detail = check_detail(rec.get("latex"))
+        out.write(json.dumps({"id": rec.get("id"), **detail}) + "\n")
+        if detail["status"] == "NEEDS_ENV":
             code = 2  # 提醒调用方修环境，而不是刷 RETRY
-        elif status == "NEEDS_HUMAN":
+        elif detail["status"] == "NEEDS_HUMAN":
             code = max(code, 1)
     return code
 

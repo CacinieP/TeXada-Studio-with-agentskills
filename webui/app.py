@@ -417,6 +417,7 @@ from docforensics.formula_repair import (  # noqa: E402
     assess_candidate,
     can_attempt_structural_repair,
     deterministic_candidate,
+    parser_coverage_failure,
     repair_blocker,
 )
 from docforensics.table_repair import assess_table_candidate  # noqa: E402
@@ -728,6 +729,59 @@ def _verify_formula(latex: str):
         return {"status": "NEEDS_ENV", "reason": "公式检查器不可用，请检查 SymPy / antlr 依赖与服务日志"}
 
 
+_VERIFY_BATCH_SIZE = 32
+_VERIFY_FAILURE = {"status": "NEEDS_ENV",
+                   "reason": "公式检查器不可用，请检查 SymPy / antlr 依赖与服务日志"}
+_VERIFY_FORMULA_SINGLE = _verify_formula
+
+
+def _verify_formulas(latexes):
+    """Check many formulas with few JSONL verifier processes (issue #118).
+
+    ``verify.py`` already accepts ``{"id", "latex"}`` records on stdin, so one
+    process per document report replaces one process per formula (~0.25 s each,
+    dominated by interpreter and SymPy start-up). Batches are chunked so a slow
+    or crashing group cannot invalidate every formula in a long document.
+    """
+    results = [None] * len(latexes)
+    for start in range(0, len(latexes), _VERIFY_BATCH_SIZE):
+        chunk = list(enumerate(latexes[start:start + _VERIFY_BATCH_SIZE], start))
+        payload = "".join(json.dumps({"id": str(index), "latex": latex}, ensure_ascii=False) + "\n"
+                          for index, latex in chunk)
+        timeout = min(300, max(60, 2 * len(chunk)))
+        parsed = {}
+        try:
+            run = subprocess.run([_sys.executable, VERIFY], input=payload,
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                 timeout=timeout, **_subprocess_window_kwargs())
+        except (OSError, subprocess.SubprocessError):
+            run = None
+        if run is not None and run.returncode in (0, 1, 2):
+            for line in run.stdout.splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if (isinstance(record, dict) and isinstance(record.get("status"), str)
+                        and record["status"] in {"OK", "RETRY", "NEEDS_ENV", "NEEDS_HUMAN"}):
+                    parsed[str(record.get("id"))] = record
+            if len(chunk) == 1 and len(parsed) == 1 and str(chunk[0][0]) not in parsed:
+                # Single-record stubs (and legacy callers) may omit the id.
+                parsed[str(chunk[0][0])] = next(iter(parsed.values()))
+        for index, _ in chunk:
+            results[index] = dict(parsed.get(str(index)) or _VERIFY_FAILURE)
+    return results
+
+
+def _check_formula_nodes(latexes):
+    """Batch by default; honour a replaced per-formula checker (tests, embedders)."""
+    if _verify_formula is not _VERIFY_FORMULA_SINGLE:
+        return [_verify_formula(latex) for latex in latexes]
+    return _verify_formulas(latexes)
+
+
 def _math_boundary_problems(diagnostics):
     return [{**diagnostic, "id": f"math-boundary-{index}", "type": "formula",
              "status": "NEEDS_HUMAN", "latex": "",
@@ -739,13 +793,22 @@ def _formula_problems(content: str, emit=None, *, deterministic_only=False, skip
     skipped = set(skip_ordinals)
     problems = []
     parsed = analyze_math(content)
+    selected = []
     for ordinal, node in enumerate(parsed["nodes"], 1):
         if ordinal in skipped:
             continue
         if deterministic_only and (not node["checkable"] or deterministic_candidate(node["latex"]) is None):
             continue
+        selected.append((ordinal, node))
+    checks = {}
+    checkable = [(ordinal, node["latex"]) for ordinal, node in selected if node["checkable"]]
+    if checkable:
+        for (ordinal, _), result in zip(checkable, _check_formula_nodes([latex for _, latex in checkable])):
+            checks[ordinal] = result
+    for ordinal, node in selected:
         if node["checkable"]:
-            vj = _verify_formula(node["latex"])
+            vj = checks.get(ordinal) or {"status": "NEEDS_ENV",
+                                         "reason": "公式检查器不可用，请检查 SymPy / antlr 依赖与服务日志"}
         else:
             grid = check_math_grids(node["latex"]) if node["reason"] == "structured_math" else None
             vj = grid or {"status": "NEEDS_HUMAN", "reason": "复杂数学结构保留原文供人工核对：" + node["reason"]}
@@ -755,8 +818,18 @@ def _formula_problems(content: str, emit=None, *, deterministic_only=False, skip
         if vj.get("status") != "OK":
             blocker = repair_blocker(node["latex"]) if vj.get("status") == "RETRY" else None
             hard_blocked = bool(blocker and not can_attempt_structural_repair(node["latex"]))
-            problems.append({**node, "type": "formula", "status": "NEEDS_HUMAN" if hard_blocked else vj["status"],
-                             "reason": ("无法确定语法修复，保留原文供人工核对：" + blocker) if hard_blocked else vj.get("reason", ""),
+            parser_coverage = parser_coverage_failure(vj)
+            if hard_blocked:
+                status = "NEEDS_HUMAN"
+                reason = "无法确定语法修复，保留原文供人工核对：" + blocker
+            elif parser_coverage:
+                # Lexically complete but unreadable by the scalar checker: no
+                # source-preserving repair exists, so never offer or request one.
+                status = "NEEDS_HUMAN"
+                reason = "标量检查器无法解释该写法（解析器覆盖边界），保留原文供人工核对：" + vj.get("reason", "")
+            else:
+                status, reason = vj["status"], vj.get("reason", "")
+            problems.append({**node, "type": "formula", "status": status, "reason": reason,
                              **({"repair_blocker": blocker} if hard_blocked else {})})
     problems.extend(_math_boundary_problems(parsed["diagnostics"]))
     return problems
@@ -1190,12 +1263,18 @@ def _apply_fixes(content: str, log, *, provider=None, emit=None, use_model=True,
     edits, replacements = [], []
     fp = (_formula_problems(content, emit) if use_model and not skip_ordinals
           else _formula_problems(content, emit, deterministic_only=not use_model, skip_ordinals=skip_ordinals))
-    verifier_unavailable = False
+    checker_unavailable_after_candidate = False
     for p in fp:
-        if verifier_unavailable or p["status"] == "NEEDS_ENV":
-            verifier_unavailable = True
-            log.append(f"[doc-formula-verify] {p['id']} 检查器不可用，保留原文并转人工")
+        if p["status"] == "NEEDS_ENV":
+            # A missing result is scoped to this formula: the other formulas were
+            # checked independently and keep their own repair path (#119).
+            log.append(f"[doc-formula-verify] {p['id']} 未获得检查结果"
+                       f"（{p.get('reason') or 'checker_unavailable'}），跳过该公式并保留原文")
             emit("REPAIR_SKIPPED", node_id=p["id"], reason="checker_unavailable")
+            continue
+        if checker_unavailable_after_candidate:
+            log.append(f"[doc-formula-verify] {p['id']} 上一个候选回判时检查器不可用，未尝试本案修复")
+            emit("REPAIR_SKIPPED", node_id=p["id"], reason="checker_unavailable_after_candidate")
             continue
         if p["status"] != "RETRY":
             log.append(f"[doc-formula-verify] {p['id']} 需要人工审阅，保留原文")
@@ -1225,12 +1304,12 @@ def _apply_fixes(content: str, log, *, provider=None, emit=None, use_model=True,
                 fixed, ok = deterministic, True
                 log.append(f"[doc-formula-verify] {p['id']} 确定性语法修复 → 同一检查器回判 ✓ ：{fixed}")
             elif outcome["check"].get("status") == "NEEDS_ENV":
-                verifier_unavailable = True
+                checker_unavailable_after_candidate = True
                 log.append(f"[doc-formula-verify] {p['id']} 候选回判检查器不可用，停止尝试并保留原文")
             else:
                 previous_candidate, rejection_reason = deterministic, _formula_rejection_feedback(outcome)
                 feedback_check = outcome["check"]
-        for attempt in (() if ok or verifier_unavailable or not use_model or guard.aborted else (1, 2)):
+        for attempt in (() if ok or checker_unavailable_after_candidate or not use_model or guard.aborted else (1, 2)):
             log.append(f"[doc-formula-verify] {p['id']} L{p['line']} RETRY → 模型文本修复（第 {attempt} 次）")
             context = _formula_repair_context(attempt, feedback_check, previous_candidate, rejection_reason)
             emit("PROVIDER_START", node_id=p["id"], attempt=attempt, original=latex, repair_context=context)
@@ -1268,7 +1347,7 @@ def _apply_fixes(content: str, log, *, provider=None, emit=None, use_model=True,
                  node_id=p["id"], attempt=attempt, candidate=cand,
                  reason=outcome["reason"], check=outcome["check"])
             if outcome["check"].get("status") == "NEEDS_ENV":
-                verifier_unavailable = True
+                checker_unavailable_after_candidate = True
                 log.append(f"[doc-formula-verify] {p['id']} 候选回判检查器不可用，停止尝试并保留原文")
                 break
             if outcome["accepted"]:
@@ -1529,23 +1608,26 @@ def _apply_planned_fixes(content, log, *, provider, emit, skill_selection=False,
     if inspect_tex_cleanup(content)["problems"]:
         nodes.append({"id": "cleanup-document", "kind": "cleanup", "line": 1, "document_text": content})
 
-    verifier_unavailable = False
+    # A failed *candidate* re-check means this job can no longer verify proposals;
+    # later repairs stop (candidate-level contract). A formula whose *original*
+    # check failed is still skipped on its own, without disabling the others (#119).
+    checker_unavailable_after_candidate = False
     formula_feedback = {}
     table_feedback = {}
     cleanup_feedback = {"previous_candidate": None, "rejection_reason": None, "seen": set()}
 
     def check(node):
-        nonlocal verifier_unavailable
         if node["kind"] == "formula":
-            if verifier_unavailable:
-                result = {"status": "NEEDS_ENV", "reason": "checker_unavailable"}
-            elif node.get("checkable", True):
+            if node.get("checkable", True):
                 result = _verify_formula(node["latex"])
             else:
                 grid = check_math_grids(node["latex"]) if node.get("reason") == "structured_math" else None
                 result = grid or {"status": "NEEDS_HUMAN", "reason": node.get("reason", "复杂结构需人工核对")}
-            if result.get("status") == "NEEDS_ENV":
-                verifier_unavailable = True
+            if parser_coverage_failure(result):
+                # Same policy as the direct host path: unreadable notation is a
+                # human-review item, never a model repair request.
+                result = {**result, "status": "NEEDS_HUMAN",
+                          "reason": "标量检查器无法解释该写法（解析器覆盖边界），保留原文供人工核对：" + result.get("reason", "")}
             emit("CHECK", node_id=node["id"], line=node["line"], original=node["latex"],
                  checker="doc-formula-verify", check=result)
             return result
@@ -1559,18 +1641,21 @@ def _apply_planned_fixes(content, log, *, provider, emit, skill_selection=False,
         return {"status": status, "problems": problems}
 
     def repair(node, timeout):
-        nonlocal verifier_unavailable
+        nonlocal checker_unavailable_after_candidate
         if node["kind"] == "formula":
+            if checker_unavailable_after_candidate:
+                return {"accepted": False, "check": {"status": "NEEDS_ENV", "reason": "checker_unavailable"},
+                        "model_calls": 0, "stop": True}
             original, attempt = node["latex"], node["attempts"]
             feedback = formula_feedback.setdefault(node["id"], {
                 "previous_candidate": None, "rejection_reason": None, "seen": set()})
             calls = 0
 
             def finish(candidate, outcome, *, stop=False):
-                nonlocal verifier_unavailable
+                nonlocal checker_unavailable_after_candidate
                 check_result = outcome["check"]
                 if check_result.get("status") == "NEEDS_ENV":
-                    verifier_unavailable = True
+                    checker_unavailable_after_candidate = True
                     stop = True
                 if outcome["reason"] == "planner_deadline_exhausted":
                     stop = True
@@ -1584,9 +1669,6 @@ def _apply_planned_fixes(content, log, *, provider, emit, skill_selection=False,
                         "edits": [edit] if outcome["accepted"] and candidate != original else [],
                         "model_calls": calls, "stop": stop}
 
-            if verifier_unavailable:
-                return {"accepted": False, "check": {"status": "NEEDS_ENV", "reason": "checker_unavailable"},
-                        "model_calls": 0, "stop": True}
             blocker = repair_blocker(original)
             if blocker and not can_attempt_structural_repair(original):
                 emit("REPAIR_SKIPPED", node_id=node["id"], reason=blocker, model_calls=0)
@@ -1858,7 +1940,7 @@ def _apply_planned_fixes(content, log, *, provider, emit, skill_selection=False,
                 resolved.add(mid_to_pre.get(node_id, node_id))
             emit(action, **fields)
 
-        if verifier_unavailable or planner.remaining_seconds() <= 0:
+        if planner.remaining_seconds() <= 0:
             fixed, local_edits = _apply_table_fixes(fixed, log, emit_fallback)
         else:
             fixed, local_edits = _apply_fixes(

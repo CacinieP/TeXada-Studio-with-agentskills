@@ -57,6 +57,21 @@ class RepairFeedbackTest(unittest.TestCase):
             self.assertEqual(terminal['latex'], 'x+')
             self.assertEqual(terminal['reason'], 'missing_operator_operand')
 
+    def test_cli_parser_coverage_keeps_source_without_requesting_a_model(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(pipeline, 'run_verify', return_value={
+                'status': 'RETRY', 'reason': 'parse error: LaTeXParsingError: Invalid LaTeX', 'scope': 'parser'}):
+            provider = Mock()
+            original = r'x \in \{1,2,3\}'
+            self.assertEqual(pipeline.process_formula(folder, 'doc', {'id': 'f', 'data': {'latex': original}}, provider),
+                             'NEEDS_HUMAN')
+            provider.repair_formula.assert_not_called()
+            events = state.load_events(folder)
+            self.assertIn('parser_coverage_unsupported', [event.get('reason') for event in events
+                                                          if event.get('action') == 'REPAIR_SKIPPED'])
+            terminal = events[-1]
+            self.assertEqual(terminal['latex'], original)
+            self.assertTrue(terminal['reason'].startswith('parser_coverage_unsupported'))
+
     def test_cli_syntax_ok_cannot_hide_unrelated_candidate_and_retries_use_feedback(self):
         observed = []
         provider = Mock()

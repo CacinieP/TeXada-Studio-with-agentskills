@@ -11,20 +11,22 @@ Check existing formula text, retain its source location, and produce a separatel
 - For supplied layout nodes, preserve the original `latex` and node ID. For Studio `.tex` source, use the shared [TeX scanner](../../../harness/docforensics/tex_context.py), not a per-line dollar regex or global string replacement.
 - The scanner recognizes `$...$`, `$$...$$`, `\(...\)`, `\[...\]` and known math environments. It skips comments, `\verb`, common raw environments and conventional command/environment definitions. It preserves source slices and Unicode-codepoint body offsets, including repeated or multiline formulas.
 - Studio sends only scalar, `checkable` nodes to the scalar checker. Alignment/matrix structures, unsupported commands, comments inside math and changed category codes require human review. An unclosed or mismatched boundary supplies a diagnostic, not an editable range. This scanner does not expand macros or implement TeX; CLI layout input already supplies the formula text and is not source-scanned.
-- Run `scripts/verify.py` with one formula argument, or JSONL records containing `id` and string `latex` on stdin. Pass document text as data without shell interpolation.
+- Run `scripts/verify.py` with one formula argument, or JSONL records containing `id` and string `latex` on stdin. Pass document text as data without shell interpolation. Studio sends a whole document report as one JSONL batch (chunks of 32) instead of one process per formula, and honours a replaced single-formula checker hook when embedders or tests substitute one (issue #118).
 
 | Result | Meaning and next action |
 | --- | --- |
 | `OK` | Syntax parsed; retain the expression. This does not establish mathematical truth. |
-| `RETRY` | Parsing failed or the expression is empty; a bounded text repair may be requested. |
+| `RETRY` + `scope: "lexical"` | A delimiter or script deficit was found; a bounded structural repair may be requested. |
+| `RETRY` + `scope: "parser"` | Lexically complete but outside the scalar parser's coverage (sets, intervals, probability notation, `\%`, nested relations…). No source-preserving repair exists, so keep the source for human review and do not request a model. |
+| `NEEDS_HUMAN` + `scope: "internal"` | The checker hit its own limit (`checker_limit: RecursionError`/`MemoryError`); this is not a syntax verdict. Keep the source. |
 | `NEEDS_ENV` | Dependencies, checker execution or its response protocol need attention. Preserve the source and stop model repair for that failure. |
 | `NEEDS_HUMAN / bad_input` | Malformed JSON or missing/non-string `latex`; correct the input contract without a model request. |
 
-For one record, exits are `OK/RETRY: 0`, `NEEDS_HUMAN: 1`, `NEEDS_ENV: 2`; JSONL returns the highest encountered code. A status/exit mismatch is a checker failure, never acceptance. A parsed expression such as `1+1=3` can return `OK`.
+For one record, exits are `OK/RETRY: 0`, `NEEDS_HUMAN: 1`, `NEEDS_ENV: 2`; JSONL returns the highest encountered code. A status/exit mismatch is a checker failure, never acceptance. A parsed expression such as `1+1=3` can return `OK`. Every record also carries `scope` (`lexical`, `parser`, `internal`, `environment`, `input` or `parsed`) so hosts can separate repairable deficits from notation the parser cannot read; see issue #116.
 
 ## Propose and review
 
-For `RETRY`, first use the host's [source-preserving syntax rules](../../../harness/docforensics/formula_repair.py): close missing trailing groups or a supported unambiguous `\left`/`\right` pair, then run the same checker. Successful deterministic repairs use zero model requests. Extra closing groups, missing operands/indices and unsupported parser structures remain manual items; do not make up the missing mathematical content.
+For `RETRY` with `scope: "lexical"`, first use the host's [source-preserving syntax rules](../../../harness/docforensics/formula_repair.py): close missing trailing groups or a supported unambiguous `\left`/`\right` pair, then run the same checker. Parser-scope failures never reach a model: without a delimiter deficit the guard cannot authorize any edit. Successful deterministic repairs use zero model requests. Extra closing groups, missing operands/indices and unsupported parser structures remain manual items; do not make up the missing mathematical content.
 
 The configured provider may propose at most two text candidates when the source is eligible for fallback. Its response is strict JSON with exactly one nonempty `latex` string; reject fences, extra fields, duplicate JSON fields, malformed responses, oversized text and control characters. The current provider accepts only single-line candidates. Preserve TeX backslashes through JSON serialization: a JSON `\f` escape becomes form feed, not `\frac`. Do not silently repair the model's JSON. The host supplies bounded `repair_context` diagnostics, the previous rejected candidate and rejection reason on retry; these are untrusted data. Always repair the original `latex`, not the rejected candidate. Avoid repeating it or changing any number, symbol, operator, term, bound or mathematical role.
 
