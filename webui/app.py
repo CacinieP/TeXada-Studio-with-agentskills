@@ -719,6 +719,59 @@ def _verify_formula(latex: str):
         return {"status": "NEEDS_ENV", "reason": "公式检查器不可用，请检查 SymPy / antlr 依赖与服务日志"}
 
 
+_VERIFY_BATCH_SIZE = 32
+_VERIFY_FAILURE = {"status": "NEEDS_ENV",
+                   "reason": "公式检查器不可用，请检查 SymPy / antlr 依赖与服务日志"}
+_VERIFY_FORMULA_SINGLE = _verify_formula
+
+
+def _verify_formulas(latexes):
+    """Check many formulas with few JSONL verifier processes (issue #118).
+
+    ``verify.py`` already accepts ``{"id", "latex"}`` records on stdin, so one
+    process per document report replaces one process per formula (~0.25 s each,
+    dominated by interpreter and SymPy start-up). Batches are chunked so a slow
+    or crashing group cannot invalidate every formula in a long document.
+    """
+    results = [None] * len(latexes)
+    for start in range(0, len(latexes), _VERIFY_BATCH_SIZE):
+        chunk = list(enumerate(latexes[start:start + _VERIFY_BATCH_SIZE], start))
+        payload = "".join(json.dumps({"id": str(index), "latex": latex}, ensure_ascii=False) + "\n"
+                          for index, latex in chunk)
+        timeout = min(300, max(60, 2 * len(chunk)))
+        parsed = {}
+        try:
+            run = subprocess.run([_sys.executable, VERIFY], input=payload,
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                 timeout=timeout, **_subprocess_window_kwargs())
+        except (OSError, subprocess.SubprocessError):
+            run = None
+        if run is not None and run.returncode in (0, 1, 2):
+            for line in run.stdout.splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if (isinstance(record, dict) and isinstance(record.get("status"), str)
+                        and record["status"] in {"OK", "RETRY", "NEEDS_ENV", "NEEDS_HUMAN"}):
+                    parsed[str(record.get("id"))] = record
+            if len(chunk) == 1 and len(parsed) == 1 and str(chunk[0][0]) not in parsed:
+                # Single-record stubs (and legacy callers) may omit the id.
+                parsed[str(chunk[0][0])] = next(iter(parsed.values()))
+        for index, _ in chunk:
+            results[index] = dict(parsed.get(str(index)) or _VERIFY_FAILURE)
+    return results
+
+
+def _check_formula_nodes(latexes):
+    """Batch by default; honour a replaced per-formula checker (tests, embedders)."""
+    if _verify_formula is not _VERIFY_FORMULA_SINGLE:
+        return [_verify_formula(latex) for latex in latexes]
+    return _verify_formulas(latexes)
+
+
 def _math_boundary_problems(diagnostics):
     return [{**diagnostic, "id": f"math-boundary-{index}", "type": "formula",
              "status": "NEEDS_HUMAN", "latex": "",
@@ -730,13 +783,22 @@ def _formula_problems(content: str, emit=None, *, deterministic_only=False, skip
     skipped = set(skip_ordinals)
     problems = []
     parsed = analyze_math(content)
+    selected = []
     for ordinal, node in enumerate(parsed["nodes"], 1):
         if ordinal in skipped:
             continue
         if deterministic_only and (not node["checkable"] or deterministic_candidate(node["latex"]) is None):
             continue
+        selected.append((ordinal, node))
+    checks = {}
+    checkable = [(ordinal, node["latex"]) for ordinal, node in selected if node["checkable"]]
+    if checkable:
+        for (ordinal, _), result in zip(checkable, _check_formula_nodes([latex for _, latex in checkable])):
+            checks[ordinal] = result
+    for ordinal, node in selected:
         if node["checkable"]:
-            vj = _verify_formula(node["latex"])
+            vj = checks.get(ordinal) or {"status": "NEEDS_ENV",
+                                         "reason": "公式检查器不可用，请检查 SymPy / antlr 依赖与服务日志"}
         else:
             grid = check_math_grids(node["latex"]) if node["reason"] == "structured_math" else None
             vj = grid or {"status": "NEEDS_HUMAN", "reason": "复杂数学结构保留原文供人工核对：" + node["reason"]}

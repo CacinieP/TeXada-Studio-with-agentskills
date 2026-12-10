@@ -1103,6 +1103,28 @@ class RealVerifierTest(unittest.TestCase):
         self.assertEqual(studio._verify_formula(r"\frac{a}{b")["scope"], "lexical")
         self.assertEqual(studio._formula_problems(r"$\frac{a}{b$")[0]["status"], "RETRY")
 
+    def test_formula_analysis_uses_one_checker_process_per_batch(self):
+        """Issue #118: verification is batched through the checker's JSONL interface."""
+        real_run = studio.subprocess.run
+        calls = []
+        def counting_run(*args, **kwargs):
+            calls.append((args, kwargs))
+            return real_run(*args, **kwargs)
+        source = "\n".join((r"$x^2$", r"$\frac{a}{b$", r"$[0,1]$", r"$x^3$"))
+        with patch.object(studio.subprocess, "run", side_effect=counting_run):
+            problems = studio._formula_problems(source)
+        self.assertEqual(len(calls), 1, calls)
+        self.assertIn("input", calls[0][1])
+        self.assertEqual(len([line for line in calls[0][1]["input"].splitlines() if line.strip()]), 4)
+        self.assertEqual([p["status"] for p in problems], ["RETRY", "NEEDS_HUMAN"])
+        self.assertEqual(problems[0]["reason"], "lexical error: unclosed brace")
+        self.assertIn("解析器覆盖边界", problems[1]["reason"])
+        # A broken batch stays an environment result for every formula in it.
+        broken = SimpleNamespace(returncode=2, stdout="", stderr="no sympy")
+        with patch.object(studio.subprocess, "run", return_value=broken):
+            problems = studio._formula_problems(r"$x^2$ and $y^2$")
+        self.assertEqual([p["status"] for p in problems], ["NEEDS_ENV", "NEEDS_ENV"])
+
     def test_missing_antlr_is_environment_problem(self):
         spec = importlib.util.spec_from_file_location('formula_verifier', studio.VERIFY)
         verifier = importlib.util.module_from_spec(spec)

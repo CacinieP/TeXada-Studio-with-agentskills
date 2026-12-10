@@ -11,7 +11,7 @@ Check existing formula text, retain its source location, and produce a separatel
 - For supplied layout nodes, preserve the original `latex` and node ID. For Studio `.tex` source, use the shared [TeX scanner](../../../harness/docforensics/tex_context.py), not a per-line dollar regex or global string replacement.
 - The scanner recognizes `$...$`, `$$...$$`, `\(...\)`, `\[...\]` and known math environments. It skips comments, `\verb`, common raw environments and conventional command/environment definitions. It preserves source slices and Unicode-codepoint body offsets, including repeated or multiline formulas.
 - Studio sends only scalar, `checkable` nodes to the scalar checker. Alignment/matrix structures, unsupported commands, comments inside math and changed category codes require human review. An unclosed or mismatched boundary supplies a diagnostic, not an editable range. This scanner does not expand macros or implement TeX; CLI layout input already supplies the formula text and is not source-scanned.
-- Run `scripts/verify.py` with one formula argument, or JSONL records containing `id` and string `latex` on stdin. Pass document text as data without shell interpolation.
+- Run `scripts/verify.py` with one formula argument, or JSONL records containing `id` and string `latex` on stdin. Pass document text as data without shell interpolation. Studio sends a whole document report as one JSONL batch (chunks of 32) instead of one process per formula, and honours a replaced single-formula checker hook when embedders or tests substitute one (issue #118).
 
 | Result | Meaning and next action |
 | --- | --- |
