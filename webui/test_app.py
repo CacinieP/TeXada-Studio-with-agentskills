@@ -1051,6 +1051,30 @@ class RealVerifierTest(unittest.TestCase):
         self.assertEqual(studio._verify_formula(r'\left(a+b\right)')['status'], 'OK')
         self.assertEqual(studio._verify_formula(r'\left(a+b\right')['status'], 'RETRY')
 
+    def test_parser_coverage_notation_is_human_review_without_model_requests(self):
+        """Issue #116: unreadable-by-SymPy but valid notation must not be sent to a model."""
+        for latex in (r"x \in \{1,2,3\}", r"[0,1]", r"\Pr(X \le x)", r"P(A|B)",
+                      r"\left\{ x \in \mathbb{R} : x > 0 \right\}", r"90\%"):
+            with self.subTest(latex=latex):
+                problems = studio._formula_problems("$" + latex + "$")
+                self.assertEqual([p["status"] for p in problems], ["NEEDS_HUMAN"], problems)
+                self.assertIn("解析器覆盖边界", problems[0]["reason"])
+                self.assertEqual(studio._verify_formula(latex)["scope"], "parser")
+        class Provider:
+            name = "parser-coverage"
+            last_trace = {"model_calls": 1, "reason": "ok"}
+            def fingerprint(self):
+                return {"kind": "parser-coverage"}
+            def repair_formula(self, node, **kwargs):
+                raise AssertionError("parser coverage must not reach a model")
+        fixed, edits = studio._apply_fixes(r"Interval $[0,1]$ and set $x \in \{1,2,3\}$.", [],
+                                          provider=Provider())
+        self.assertEqual(fixed, r"Interval $[0,1]$ and set $x \in \{1,2,3\}$.")
+        self.assertEqual(edits, [])
+        # Lexical deficits still take the repair path.
+        self.assertEqual(studio._verify_formula(r"\frac{a}{b")["scope"], "lexical")
+        self.assertEqual(studio._formula_problems(r"$\frac{a}{b$")[0]["status"], "RETRY")
+
     def test_missing_antlr_is_environment_problem(self):
         spec = importlib.util.spec_from_file_location('formula_verifier', studio.VERIFY)
         verifier = importlib.util.module_from_spec(spec)

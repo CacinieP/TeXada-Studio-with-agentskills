@@ -407,6 +407,7 @@ from docforensics.formula_repair import (  # noqa: E402
     assess_candidate,
     can_attempt_structural_repair,
     deterministic_candidate,
+    parser_coverage_failure,
     repair_blocker,
 )
 from docforensics.table_repair import assess_table_candidate  # noqa: E402
@@ -745,8 +746,18 @@ def _formula_problems(content: str, emit=None, *, deterministic_only=False, skip
         if vj.get("status") != "OK":
             blocker = repair_blocker(node["latex"]) if vj.get("status") == "RETRY" else None
             hard_blocked = bool(blocker and not can_attempt_structural_repair(node["latex"]))
-            problems.append({**node, "type": "formula", "status": "NEEDS_HUMAN" if hard_blocked else vj["status"],
-                             "reason": ("无法确定语法修复，保留原文供人工核对：" + blocker) if hard_blocked else vj.get("reason", ""),
+            parser_coverage = parser_coverage_failure(vj)
+            if hard_blocked:
+                status = "NEEDS_HUMAN"
+                reason = "无法确定语法修复，保留原文供人工核对：" + blocker
+            elif parser_coverage:
+                # Lexically complete but unreadable by the scalar checker: no
+                # source-preserving repair exists, so never offer or request one.
+                status = "NEEDS_HUMAN"
+                reason = "标量检查器无法解释该写法（解析器覆盖边界），保留原文供人工核对：" + vj.get("reason", "")
+            else:
+                status, reason = vj["status"], vj.get("reason", "")
+            problems.append({**node, "type": "formula", "status": status, "reason": reason,
                              **({"repair_blocker": blocker} if hard_blocked else {})})
     problems.extend(_math_boundary_problems(parsed["diagnostics"]))
     return problems
@@ -1534,6 +1545,11 @@ def _apply_planned_fixes(content, log, *, provider, emit, skill_selection=False,
             else:
                 grid = check_math_grids(node["latex"]) if node.get("reason") == "structured_math" else None
                 result = grid or {"status": "NEEDS_HUMAN", "reason": node.get("reason", "复杂结构需人工核对")}
+            if parser_coverage_failure(result):
+                # Same policy as the direct host path: unreadable notation is a
+                # human-review item, never a model repair request.
+                result = {**result, "status": "NEEDS_HUMAN",
+                          "reason": "标量检查器无法解释该写法（解析器覆盖边界），保留原文供人工核对：" + result.get("reason", "")}
             if result.get("status") == "NEEDS_ENV":
                 verifier_unavailable = True
             emit("CHECK", node_id=node["id"], line=node["line"], original=node["latex"],

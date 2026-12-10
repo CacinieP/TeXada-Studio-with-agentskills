@@ -179,6 +179,28 @@ class DeterministicRepairTests(unittest.TestCase):
                 self.assertEqual(repair_blocker(value), "parser_coverage_unsupported")
                 self.assertIsNone(deterministic_candidate(value))
 
+    def test_checker_scope_keeps_parser_coverage_out_of_the_repair_queue(self):
+        path = Path(__file__).resolve().parents[2] / "skills/doc-formula-verify/scripts/verify.py"
+        spec = importlib.util.spec_from_file_location("formula_checker_scope", path)
+        checker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(checker)
+        from docforensics.formula_repair import parser_coverage_failure
+        for value in (r"x \in \{1,2,3\}", r"[0,1]", r"x \in [0,1]", r"\Pr(X \le x)",
+                      r"P(A|B)", r"\left\{ x \in \mathbb{R} : x > 0 \right\}", r"90\%"):
+            with self.subTest(value=value):
+                detail = checker.check_detail(value)
+                self.assertEqual((detail["status"], detail["scope"]), ("RETRY", "parser"))
+                self.assertTrue(parser_coverage_failure(detail))
+                self.assertIsNone(repair_blocker(value))
+        self.assertFalse(parser_coverage_failure({"status": "RETRY", "scope": "lexical"}))
+        self.assertFalse(parser_coverage_failure({"status": "OK", "scope": "parsed"}))
+        # A lexical deficit keeps the repair path and never counts as coverage.
+        self.assertEqual(checker.check_detail(r"\frac{a}{b")["scope"], "lexical")
+        self.assertFalse(parser_coverage_failure(checker.check_detail(r"\frac{a}{b")))
+        # Checker limits are reported as an internal, human-review condition.
+        detail = checker.check_detail("(" * 100 + "x" + ")" * 100)
+        self.assertEqual((detail["status"], detail["scope"]), ("NEEDS_HUMAN", "internal"))
+
     def test_nested_relations_are_not_mistaken_for_top_level_chains(self):
         for value in (r"\sum_{i=1}^{n} x_i=n", r"f(x=1)=2", r"A_{[i=1]}=B_{j=2}",
                       r"\frac{a=b}{c=d}=1", r"\left(x=1\right)=2", "a<=b", "a>=b"):

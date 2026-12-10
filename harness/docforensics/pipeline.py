@@ -23,6 +23,7 @@ from .formula_repair import (
     assess_candidate,
     can_attempt_structural_repair,
     deterministic_candidate,
+    parser_coverage_failure,
     repair_blocker,
 )
 from .table_repair import assess_table_candidate
@@ -331,6 +332,12 @@ def _process(run_dir, doc, node, provider, kind, run_id=None,
             "id": node["id"], "rows": value, "expected": data.get("expected", {})})
     result = check(original)
     _record_check(run_dir, common, result, "original", 0, original=original)
+    if kind == "formula" and parser_coverage_failure(result):
+        # Valid notation outside the scalar parser's coverage: no source-preserving
+        # repair exists, so keep the original for human review (issue #116).
+        result = {**result, "status": "NEEDS_HUMAN",
+                  "reason": "parser_coverage_unsupported: " + result.get("reason", "")}
+        state.append(run_dir, **common, action="REPAIR_SKIPPED", reason="parser_coverage_unsupported")
     attempts, model_calls, model_calls_known = 0, 0, True
     repaired = None
     provider_reason = None
