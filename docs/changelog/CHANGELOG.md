@@ -1,6 +1,12 @@
 # Changelog
 
-> 中文版本矩阵、各版本独立发布说明与子模块变更索引见 **[版本发布与变更日志总览](README.md)**；最新正式版说明见 **[TeXada Studio v0.1.7](../releases/v0.1.7.md)**。
+> 中文版本矩阵、各版本独立发布说明与子模块变更索引见 **[版本发布与变更日志总览](README.md)**；最新正式版说明见 **[TeXada Studio v0.1.8](../releases/v0.1.8.md)**。
+
+## 0.1.8 — 2026-12-13
+
+- Locate both ends of crossed LaTeX environments and report stray group endings (#112).
+- Batch formula checks, isolate individual failures and distinguish parser limits from repairable syntax (#121).
+- Restrict render and crop artifact names to their output directories (#120).
 
 ## 0.1.7 — 2026-12-07
 

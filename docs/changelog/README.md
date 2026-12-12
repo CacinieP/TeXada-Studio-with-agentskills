@@ -10,7 +10,8 @@
 
 | 版本 | 发布日期 | 支持平台与构建号 | 核心变更摘要 | 发布说明 |
 | --- | --- | --- | --- | --- |
-| **v0.1.7**（最新） | 2026-12-07 | macOS arm64（build 12）<br>Windows x64（0.1.7.0） | 单次云端修复在设置、日志与审阅报告中统一显示 ModelBest API | [v0.1.7 发布说明](../releases/v0.1.7.md) |
+| **v0.1.8**（最新） | 2026-12-13 | macOS arm64（build 13）<br>Windows x64（0.1.8.0） | 环境错配双向跳转、公式批量检查与失败隔离 | [v0.1.8 发布说明](../releases/v0.1.8.md) |
+| **v0.1.7** | 2026-12-07 | macOS arm64（build 12）<br>Windows x64（0.1.7.0） | 单次云端修复在设置、日志与审阅报告中统一显示 ModelBest API | [v0.1.7 发布说明](../releases/v0.1.7.md) |
 | **v0.1.6** | 2026-12-07 | macOS arm64（build 11）<br>Windows x64（0.1.6.0） | 单次启用面壁云端公式修复、保留分页校订、补齐离线字号资源 | [v0.1.6 发布说明](../releases/v0.1.6.md) |
 | **v0.1.5** | 2026-12-01 | macOS arm64（`0.1.5` / build `10`，Apple 公证 DMG）<br>Windows x64（`0.1.5.0` 自包含 ZIP） | OCR 审阅界面直接对照持久化原图并支持 PDF 分页切换；修复 macOS GUI 精简 `PATH` 下 Homebrew/Poppler 探测与本地工具就绪状态 | [v0.1.5 发布说明](../releases/v0.1.5.md) |
 | **v0.1.4** | 2026-11-26 | macOS arm64（`0.1.4` / build `9`，Apple 公证 DMG）<br>Windows x64（`0.1.4.0` 自包含 ZIP） | 修复孤立 `\]` 遮蔽未闭合命令与混合零宽字符清洗；补齐 MiniCPM 1B 自动选 Skill 编号约束与结构闭合选项；脱敏编译日志宿主路径；升级协商缓存、过期 Diff 自动清理、`⌘/Ctrl+Z` 状态同步与命令面板键盘直达 | [v0.1.4 发布说明](../releases/v0.1.4.md) |
