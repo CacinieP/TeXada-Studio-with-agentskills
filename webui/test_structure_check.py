@@ -51,7 +51,7 @@ class StructureCheckTest(unittest.TestCase):
             with self.subTest(body=body):
                 for problem in self.analyze(body):
                     self.assertEqual((problem["type"], problem["status"]), ("formula", "NEEDS_HUMAN"))
-                    self.assertIn("parser_coverage_unsupported", problem["reason"])
+                    self.assertEqual(problem["code"], "parser_coverage_unsupported")
         problem, = self.analyze(r"$\left( x$")
         self.assertIn("unclosed", problem["reason"])
 

@@ -1121,6 +1121,9 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   assert.equal(context.testEditor.focused,true);
   assert.equal(context.document.activeElement,get('editor'));
 
+  run("renderProblems([{type:'formula',status:'NEEDS_HUMAN',code:'parser_coverage_unsupported',reason:'保留原文'}])");
+  assert.match(get('problems').innerHTML,/解析覆盖有限/);
+  assert.doesNotMatch(get('problems').innerHTML,/可尝试修复/);
   run("renderProblems([{type:'structure',line:5,column:3,related:{line:4,column:5},reason:'<quote>'}])");
   assert.match(get('problems').innerHTML,/data-problem-line="5" data-problem-column="3"/);
   assert.match(get('problems').innerHTML,/data-problem-line="4" data-problem-column="5"/);

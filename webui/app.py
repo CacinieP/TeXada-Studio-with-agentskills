@@ -830,6 +830,7 @@ def _formula_problems(content: str, emit=None, *, deterministic_only=False, skip
             else:
                 status, reason = vj["status"], vj.get("reason", "")
             problems.append({**node, "type": "formula", "status": status, "reason": reason,
+                             **({"code": "parser_coverage_unsupported"} if parser_coverage or blocker == "parser_coverage_unsupported" else {}),
                              **({"repair_blocker": blocker} if hard_blocked else {})})
     problems.extend(_math_boundary_problems(parsed["diagnostics"]))
     return problems

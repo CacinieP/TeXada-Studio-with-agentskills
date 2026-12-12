@@ -284,8 +284,8 @@ function renderProblems(problems) {
       return `<div class="prob structure"><span>文档结构 · ${esc(p.reason)}</span>
         <span class="prob-links">${link("结束", p)} ${link("开始", p.related)}</span></div>`;
     }
-    const coverage = p.type === "formula" && p.reason?.startsWith("parser_coverage_unsupported:");
-    const reason = coverage ? p.reason.slice(p.reason.indexOf(":") + 1).trim() : p.reason;
+    const coverage = p.type === "formula" && p.code === "parser_coverage_unsupported";
+    const reason = p.reason;
     const tag = line ? "button" : "div";
     const kindClass = p.type === "formula" ? "f" : p.type === "cleanup" ? "c" : "t";
     const kindLabel = p.type === "formula" ? "公式" : p.type === "cleanup" ? "文档清洗" : "表格合计";
