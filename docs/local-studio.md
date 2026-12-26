@@ -136,6 +136,14 @@ Studio 在本机启动 `llama-server`（Windows 为无控制台弹窗的 `llama-
 关闭 Studio 或点击「停止」会结束它启动的模型。此前保存的本机服务连接
 会重新生效。源码运行需先安装兼容的 llama.cpp（build 11609 或更新版本）。
 
+MiniCPM-V 4.7 1B 的 Studio 转写使用上游 instruct/OCR 采样配置
+（`temperature=0.7`、`top_p=0.95`、`top_k=100`、`min_p=0`、
+`presence_penalty=0`、`repeat_penalty=1.03`），并将完整页面、公式定界符和
+LaTeX 表格要求放在同一条 user 消息中，避免贪心解码与长 system prompt 组合导致
+只返回表格。每页导入记录中的 `request_profile` 标记实际使用的配置；其他模型保持
+原有请求。该配置用于改善整页覆盖，不代表公式或文字已经通过准确率验收。
+`scripts/probe_local_v47.py` 会同时检查通用 OCR CLI 与 Studio 导入链路；Studio
+部分缺少固定样例的正文或公式锚点时返回非零退出码。
 
 本地模式仅允许 HTTP 回环地址：`localhost`、`127.0.0.1`、`[::1]`。请求绕过环境与系统代理，拒绝重定向，不读取或发送云 API Key，也没有云端自动回退。
 

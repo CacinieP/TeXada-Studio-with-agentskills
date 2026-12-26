@@ -1,0 +1,42 @@
+{
+  "status": "OK",
+  "missing_anchors": [],
+  "review_status": "pending",
+  "id": "f935a08cc5ff4cc996ab151158bed866",
+  "name": "inlines-01.tex",
+  "source_name": "inlines-01.png",
+  "source_sha256": "4c380178c69bbec7cbada571bc2a64bfa5351e2c2880506193f100af69e6b77c",
+  "source_mime_type": "image/png",
+  "content": "% TeXada Studio local OCR candidate — compare with the original before use.\n\\documentclass[UTF8,fontset=fandol]{ctexart}\n\\usepackage{amsmath,amssymb,graphicx,booktabs}\n\\begin{document}\n% Source page 1 — OCR candidate; review against original\nPhysics Course Notes: Synthetic OCR Source\n\nThe kinetic energy of a body with mass $m$ and velocity $v$ is $E = \\frac{1}{2}mv^2$. The identity $a^2 - b^2 = (a - b)(a + b)$ holds for all real numbers. A definite integral for review is $\\int_0^1 x^2 dx = \\frac{1}{3}$. The sequence rule can be written as $a_{n+1} = q a_n$ for $n \\ge 1$. Totals for the table below. Alpha stands for 45 units and Beta stands for 60 units, so the sum is 105 units.\n\n\\begin{tabular}[t]\n\\hline\nItem & Value \\\\\nAlpha & 45 \\\\\nBeta & 60 \\\\\nSum & 105 \\\\\n\\hline\n\\end{tabular}\n\\end{document}\n",
+  "content_sha256": "8fae82535f404f352b3bd6c94998a9ea05948a570bc0a86cb35da99464d935f2",
+  "pages": [
+    {
+      "page": 1,
+      "width": 1275,
+      "height": 1650,
+      "image_sha256": "4c380178c69bbec7cbada571bc2a64bfa5351e2c2880506193f100af69e6b77c",
+      "image_file": "source.png",
+      "image_mime_type": "image/png",
+      "body": "Physics Course Notes: Synthetic OCR Source\n\nThe kinetic energy of a body with mass $m$ and velocity $v$ is $E = \\frac{1}{2}mv^2$. The identity $a^2 - b^2 = (a - b)(a + b)$ holds for all real numbers. A definite integral for review is $\\int_0^1 x^2 dx = \\frac{1}{3}$. The sequence rule can be written as $a_{n+1} = q a_n$ for $n \\ge 1$. Totals for the table below. Alpha stands for 45 units and Beta stands for 60 units, so the sum is 105 units.\n\n\\begin{tabular}[t]\n\\hline\nItem & Value \\\\\nAlpha & 45 \\\\\nBeta & 60 \\\\\nSum & 105 \\\\\n\\hline\n\\end{tabular}",
+      "text": "Physics Course Notes: Synthetic OCR Source\n\nThe kinetic energy of a body with mass $m$ and velocity $v$ is $E = \\frac{1}{2}mv^2$. The identity $a^2 - b^2 = (a - b)(a + b)$ holds for all real numbers. A definite integral for review is $\\int_0^1 x^2 dx = \\frac{1}{3}$. The sequence rule can be written as $a_{n+1} = q a_n$ for $n \\ge 1$. Totals for the table below. Alpha stands for 45 units and Beta stands for 60 units, so the sum is 105 units.\n\n\\begin{tabular}[t]\n\\hline\nItem & Value \\\\\nAlpha & 45 \\\\\nBeta & 60 \\\\\nSum & 105 \\\\\n\\hline\n\\end{tabular}",
+      "raw_response": "Physics Course Notes: Synthetic OCR Source\n\nThe kinetic energy of a body with mass $m$ and velocity $v$ is $E = \\frac{1}{2}mv^2$. The identity $a^2 - b^2 = (a - b)(a + b)$ holds for all real numbers. A definite integral for review is $\\int_0^1 x^2 dx = \\frac{1}{3}$. The sequence rule can be written as $a_{n+1} = q a_n$ for $n \\ge 1$. Totals for the table below. Alpha stands for 45 units and Beta stands for 60 units, so the sum is 105 units.\n\n\\begin{tabular}[t]\n\\hline\nItem & Value \\\\\nAlpha & 45 \\\\\nBeta & 60 \\\\\nSum & 105 \\\\\n\\hline\n\\end{tabular}",
+      "reported_model": "minicpm-v4.7-1b-q4_k_m",
+      "request_profile": "minicpm-v4.7-1b-instruct",
+      "usage": {
+        "completion_tokens": 203,
+        "prompt_tokens": 771,
+        "total_tokens": 974
+      }
+    }
+  ],
+  "source_pages": 1,
+  "imported_pages": 1,
+  "page_start": 1,
+  "has_more_pages": false,
+  "model": "minicpm-v4.7-1b-q4_k_m",
+  "provider": "local-openai-compatible",
+  "local_mode": true,
+  "requires_review": true,
+  "created_at": 1798315946.519344,
+  "notice": "这是本地模型的转写候选。请对照原图检查；语法或编译通过不代表转写正确。"
+}

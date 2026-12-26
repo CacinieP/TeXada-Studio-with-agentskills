@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Explicit local model probe: run existing repair arms and one synthetic PNG OCR.
+"""Explicit local model probe: repair arms plus CLI and Studio PNG OCR coverage.
 
 No default endpoint or model: identity and output directory must be supplied.
 This is a deployment/contract probe, never an accuracy benchmark.
 """
 import argparse
+import base64
 import hashlib
 import importlib.util
 import json
@@ -15,6 +16,12 @@ import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
+# Coverage anchors only: x^2 checks the integral region, not integral-sign accuracy.
+STUDIO_OCR_ANCHORS = (
+    'Physics Course Notes: Synthetic OCR Source', 'The kinetic energy',
+    'The identity', 'A definite integral', 'The sequence rule',
+    'x^2', 'a_{n+1}', '\\begin{tabular}', 'Alpha', 'Sum',
+)
 
 
 def sha256(path):
@@ -28,6 +35,35 @@ def sha256(path):
 def get_json(url):
     with urllib.request.urlopen(url, timeout=10) as response:
         return json.load(response)
+
+
+def probe_urls(base):
+    server = base.rstrip('/')
+    if server.endswith('/v1'):
+        server = server[:-3]
+    return {'health': server + '/health', 'v1/models': server + '/v1/models'}
+
+
+def missing_studio_ocr_anchors(content):
+    return [anchor for anchor in STUDIO_OCR_ANCHORS if anchor not in content]
+
+
+def probe_studio_ocr(base, model, image, out):
+    sys.path.insert(0, str(ROOT / 'webui'))
+    from local_runtime import LocalRuntime
+
+    runtime = LocalRuntime(out / 'studio-state', base_url=base, model=model)
+    record = runtime.import_document({
+        'name': image.name, 'mime_type': 'image/png',
+        'data_base64': base64.b64encode(image.read_bytes()).decode(),
+        'max_pages': 1, 'page_start': 1,
+    })
+    missing = missing_studio_ocr_anchors(record['content'])
+    result = {'status': 'INCOMPLETE' if missing else 'OK', 'missing_anchors': missing,
+              'review_status': 'pending', **record}
+    (out / 'studio-ocr.json').write_text(json.dumps(result, ensure_ascii=False, indent=2))
+    print(model, 'Studio OCR', result['status'], 'missing', missing, flush=True)
+    return not missing
 
 
 def main():
@@ -47,9 +83,9 @@ def main():
             'base': args.base, 'created_at_unix': time.time(),
             'protocol': 'OpenAI-compatible', 'max_tokens': 4096,
             'purpose': 'deployment and candidate contract probe, semantic accuracy unmeasured'}
-    for route in ('health', 'v1/models'):
+    for route, url in probe_urls(args.base).items():
         try:
-            meta[route] = get_json(args.base + '/' + route)
+            meta[route] = get_json(url)
         except Exception as exc:
             meta[route] = {'error_type': type(exc).__name__}
     (out / 'identity.json').write_text(json.dumps(meta, indent=2))
@@ -71,7 +107,9 @@ def main():
     (out / 'ocr.json').write_text(json.dumps({'status': status, 'reason': reason,
         'source_sha256': sha256(image), 'review_status': 'pending', **payload}, ensure_ascii=False, indent=2))
     print(args.model, 'OCR', status, reason, flush=True)
+    studio_ok = probe_studio_ocr(args.base, args.model, image, out)
+    return 0 if studio_ok else 1
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
