@@ -30,3 +30,5 @@
 - [2026-12-01 Studio OCR source-image review](ocr-source-review-01/README.md): issue #103 / PR #104; authenticated persisted-image endpoint and side-by-side OCR review verified through real Chrome CDP at desktop and mobile widths. No model inference, automatic region detection or OCR-quality claim.
 
 - [Multi-page OCR correction and export](ocr-page-edits-01/README.md) — real 1B import, reviewed split documents and a two-page PDF.
+
+- [MiniCPM-V 4.7 1B Studio OCR coverage](v47-1b-ocr-coverage-01/README.md) covers the table-only regression in #122 with a managed alias and a server-reported GGUF path.
