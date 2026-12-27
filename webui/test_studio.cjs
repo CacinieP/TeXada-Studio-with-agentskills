@@ -694,7 +694,10 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   assert.equal(get('ocrHint').textContent,'识别未完成：model unavailable');
   const ocrRetried=get('btnOcr').onclick();await flushOcr();
   assert.equal(ocrRequests[6].body.name,'B.png');
-  ocrRequests[6].resolve(recognized('retry.tex','retry candidate'));await ocrRetried;
+  ocrRequests[6].resolve({...recognized('retry.tex','retry candidate'),
+    pages:[{page:1,formula_retry:{status:'unresolved',label:'Formula B'}}]});await ocrRetried;
+  assert.equal(get('ocrFormulaWarning').hidden,false);
+  assert.match(get('ocrFormulaWarning').textContent,/第 1 页「Formula B」.*漏掉.*首次识别/);
   assert.equal(get('ocrCandidate').value,'retry candidate');assert.equal(get('ocrName').value,'retry.tex');
   assert.equal(get('ocrDialog').open,true);assert.equal(run('busy'),false);
 
@@ -708,6 +711,8 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
     pages:[{page:3,body:'page three body'},{page:4,body:'page four body'}],source_pages:6,has_more_pages:true});
   await ocrSplitPending;await flushOcr();
   assert.equal(get('ocrDialog').open,true);
+  assert.equal(get('ocrFormulaWarning').hidden,true,'a new import clears the previous formula warning');
+  assert.equal(get('ocrFormulaWarning').textContent,'');
   assert.equal(get('ocrPageSplitField').hidden,false,'multi-page results expose the split controls');
   assert.equal(get('btnOcrSplit').hidden,false);
   assert.equal(get('btnOcrMore').hidden,false);

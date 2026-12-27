@@ -74,6 +74,21 @@ class LocalV47ProbeTest(unittest.TestCase):
                 changed = BETA.replace(anchor, 'total & 19' if anchor == 'total & 20' else '')
                 self.assertEqual(probe.missing_studio_ocr_anchors(changed, BETA_IMAGE), [anchor])
 
+    def test_beta4_formula_anchors_must_follow_their_own_labels(self):
+        self.assertEqual(probe.missing_studio_ocr_anchors(BETA.replace('x^2', 'x^{2}'), BETA_IMAGE), [])
+        for anchor, elsewhere in (('x^2', 'Formula A'), ('x^2', 'Reference table'),
+                                  ('x^2', 'End of original validation sheet'), (r'\frac{5}{6}', 'Formula B')):
+            with self.subTest(anchor=anchor, elsewhere=elsewhere):
+                moved = BETA.replace(anchor, '').replace(elsewhere, elsewhere + ' ' + anchor)
+                self.assertEqual(probe.missing_studio_ocr_anchors(moved, BETA_IMAGE), [anchor])
+
+    def test_archived_1b_gap_is_incomplete_even_with_both_headings(self):
+        archive = probe.ROOT / 'docs/evaluation-results/v47-1b-ocr-coverage-01/retest.json'
+        results = json.loads(archive.read_text(encoding='utf-8'))['final_probe']['results']
+        gap = next(r['raw_response'] for r in results if r['image'] == BETA_IMAGE
+                   and r['model_id_form'] == 'alias' and r['trial'] == 3)
+        self.assertEqual(probe.missing_studio_ocr_anchors(gap, BETA_IMAGE), ['x^2'])
+
     def test_exit_status_includes_each_stage_and_keeps_both_studio_records(self):
         def response(content):
             return {'choices': [{'finish_reason': 'stop', 'message': {'content': content}}]}

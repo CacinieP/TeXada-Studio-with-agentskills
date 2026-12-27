@@ -10,6 +10,7 @@
 | 编辑、候选和人工采用 | `samples/docs/` 中13份 `.tex` | Studio 文件列表 |
 | 图片到文本候选（OCR 链路第一段） | `samples/ocr/` 真实文字合成图 | `skills/doc-ocr-extract/scripts/ocr_extract.py` |
 | 本地 MiniCPM-V 4.7 整页转写回归 | `inlines-01.png` 和 `beta4-acceptance/page.png` | [真实模型探针与结果](evaluation-results/v47-1b-ocr-coverage-01/README.md) |
+| 1B 保留标题却漏转表格前的公式 | `beta4-acceptance/page.png` | [重读验证和原始候选](evaluation-results/v47-1b-ocr-formula-01/README.md) |
 | 节点状态、报告和续跑 | exam/paper/report 的8个布局节点 | `python -m docforensics run` |
 | Skill 指令对照 | 研究 catalog | `scripts/evaluate_skills.py` |
 | 故障和恢复 | 隔离测试 | 本页末尾测试命令 |

@@ -32,3 +32,5 @@
 - [Multi-page OCR correction and export](ocr-page-edits-01/README.md) — real 1B import, reviewed split documents and a two-page PDF.
 
 - [MiniCPM-V 4.7 1B Studio OCR coverage](v47-1b-ocr-coverage-01/README.md) covers the table-only regression in #122 with a managed alias and a server-reported GGUF path.
+
+- [MiniCPM-V 4.7 1B labeled equations](v47-1b-ocr-formula-01/README.md) tracks #124 with repeated Studio imports, paired seeds, and the first and selected candidates.

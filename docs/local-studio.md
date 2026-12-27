@@ -145,6 +145,16 @@ LaTeX 表格要求放在同一条 user 消息中，避免贪心解码与长 syst
 识别配置时兼容内置别名、`openbmb/MiniCPM-V-4.7-1B`、GGUF 文件名和完整路径。
 只检查模型 ID 的最后一段，发送请求时保留服务返回的完整 ID。
 
+如果 1B 输出的独立公式标题（如 `Formula B`、`Equation 7` 或「公式 3」）后直接
+出现表格或表题和表格，Studio 会用同一页原图再识别一次。仅当重读结果在该位置
+增加一条独立公式、其余内容比对一致时，才展示第二次的整页候选。比对允许空白和
+部分表格排版差异。程序不会向模型提供首次转写、参考答案或样图专用提示。
+
+发生重读时，`pages[].formula_retry` 记录标题和处理结果。状态 `used` 保留
+`first_response`，状态 `unresolved` 保留首次候选和重读响应或错误码，审阅框会
+标出可疑页码。标题一并丢失、多个缺口和单个符号误识别仍需对照原图检查。
+参见[漏转复测与原始候选](evaluation-results/v47-1b-ocr-formula-01/README.md)。
+
 [`scripts/probe_local_v47.py` 的复测步骤](evaluation-results/v47-1b-ocr-coverage-01/README.md#reproduction)
 涵盖本机服务、两组修复、通用 OCR CLI 和两张 Studio 样图。探针单独检查正文、
 各处公式和表格内的行值，忽略常见空白及上下标的等价写法。身份查询出错、

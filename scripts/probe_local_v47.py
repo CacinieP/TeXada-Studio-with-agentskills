@@ -33,7 +33,9 @@ STUDIO_FIXTURES = {
     'beta4-acceptance/page.png': {
         'output': 'studio-ocr-beta4.json',
         'anchors': ('TeXada beta.4 validation sheet', 'SAMPLE-B4', 'Formula A', 'Formula B',
-                    r'\frac{5}{6}', 'x^2', 'End of original validation sheet'),
+                    'End of original validation sheet'),
+        'regions': (('Formula A', 'Formula B', r'\frac{5}{6}'),
+                    ('Formula B', 'Reference table', 'x^2')),
         # The source deliberately prints 20, even though 12 + 7 = 19.
         'rows': (('Alpha', '12'), ('Beta', '7'), ('total', '20')),
     },
@@ -76,6 +78,11 @@ def missing_studio_ocr_anchors(content, fixture='inlines-01.png'):
     table, end, after = rest.partition(r'\end{tabular}')
     body = _compact(before + '\n' + after)
     missing = [a for a in spec['anchors'] if _compact(a) not in body]
+    # A matching expression elsewhere must not conceal a missing labeled formula.
+    for heading, boundary, anchor in spec.get('regions', ()):
+        region = _compact(before).partition(_compact(heading))[2].partition(_compact(boundary))[0]
+        if _compact(anchor) not in region:
+            missing.append(anchor)
     if not start or not end:
         return missing + ['tabular']
     table = re.sub(r'\\(?:textbf|text|mathrm|mathbf)\{([^{}]*)\}', r'\1', table)
