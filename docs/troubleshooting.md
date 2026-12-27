@@ -101,6 +101,10 @@ MiniCPM-V 4.7 1B 只转出表格时，查看导入记录的 `pages[].request_pro
 `MiniCPM-V-4_7-1B-Q4_K_M.gguf` 路径。若自定义别名完全不含模型信息，
 可在服务端改用 `--alias minicpm-v4.7-1b-q4_k_m`，再同步更新 Studio 设置。
 
+如果审阅窗口提示某个标题下可能漏掉公式，说明 1B 用原图重读一次后仍无法确认
+该处内容。请在提示的来源页核对标题与表格之间的原文，在待审候选中手动校订。
+也可以单独裁剪公式区域后重新导入。即使没有提示，也要检查积分号、上下限和表格数据。
+
 先确认已选择 PNG、JPEG、WebP 或 PDF，文件不超过 12 MiB，且本机模型已准备好视觉推理。超大图片需要缩小或裁剪；修改副本，保留原件。PDF 另需 Poppler 的 `pdfinfo` 和 `pdftoppm`，加密、损坏或无法渲染的 PDF 会明确失败。
 
 界面每次可选择识别前 1、3、5 页，不会一次识别整份长 PDF。需要指定起始页时，授权 API 支持 `page_start`，见 [Studio 操作 Skill 的接口说明](../skills/texada-studio/references/local-api.md)。核对结果里的实际来源页码和未处理页状态，不把部分转写标成全文。

@@ -86,6 +86,96 @@ class LocalRuntimeTest(unittest.TestCase):
     def image_body(self, **extra):
         return {"name": "formula.png", "mime_type": "image/png", "data_base64": base64.b64encode(PNG).decode(), **extra}
 
+    @staticmethod
+    def ocr_reply(content, finish="stop"):
+        return {"choices": [{"message": {"content": content}, "finish_reason": finish}],
+                "usage": {"completion_tokens": 42}}
+
+    def test_formula_gap_rereads_image_once_and_keeps_both_archived_responses(self):
+        root = Path(__file__).resolve().parents[1]
+        archive = root / "docs/evaluation-results/v47-1b-ocr-coverage-01/retest.json"
+        results = json.loads(archive.read_text(encoding="utf-8"))["final_probe"]["results"]
+        alias = {r["trial"]: r["raw_response"] for r in results
+                 if r["model_id_form"] == "alias" and r["image"] == "beta4-acceptance/page.png"}
+        first, second = alias[3], alias[1]
+        runtime = LocalRuntime(self.root, model="minicpm-v4.7-1b-q4_k_m")
+        with patch("local_runtime.local_json_request",
+                   side_effect=[self.ocr_reply(first), self.ocr_reply(second)]) as call:
+            result = runtime.import_document(self.image_body())
+        initial, retry = (request.args[1] for request in call.call_args_list)
+        self.assertEqual(initial["messages"][0]["content"][1], retry["messages"][0]["content"][1])
+        self.assertEqual([msg["role"] for msg in retry["messages"]], ["user"])
+        prompt = retry["messages"][0]["content"][0]["text"]
+        self.assertIn("each formula label", prompt)
+        for token in ("SAMPLE-B4", "Formula B", "x^2", "Reference table"):
+            self.assertNotIn(token, prompt)
+        self.assertEqual({k: v for k, v in initial.items() if k != "messages"},
+                         {k: v for k, v in retry.items() if k != "messages"})
+        self.assertTrue(result["requires_review"])
+        self.assertIn(second, result["content"])
+        saved = self.root / "imports" / result["id"] / "candidate.json"
+        page = json.loads(saved.read_text(encoding="utf-8"))["pages"][0]
+        self.assertEqual(page["raw_response"], second)
+        self.assertEqual(page["formula_retry"], {"label": "Formula B", "status": "used",
+                                                "first_response": first, "first_usage": {"completion_tokens": 42}})
+
+    def test_formula_gap_recognizes_numbered_labels_with_or_without_table_caption(self):
+        runtime = LocalRuntime(self.root, model="/local/MiniCPM-V-4_7-1B-Q4_K_M.gguf")
+        for heading, caption in ((r"\textbf{公式 3}\par", r"\textbf{表格}\par"), ("Equation (2.1):", "")):
+            first = heading + "\n" + caption + "\n" + r"\begin{tabular}{cc}u & v\end{tabular}"
+            second = first.replace(heading, heading + "\n$$y=x^{2}$$")
+            with self.subTest(heading=heading), patch("local_runtime.local_json_request",
+                    side_effect=[self.ocr_reply(first), self.ocr_reply(second)]):
+                result = runtime.import_document(self.image_body())
+            self.assertEqual(result["pages"][0]["raw_response"], second)
+
+    def test_formula_gap_rejects_changed_surroundings_or_ambiguous_math(self):
+        runtime = LocalRuntime(self.root, model="minicpm-v4.7-1b")
+        first = "Notes\n\\[a=1\\]\nEquation 7\n\\begin{tabular}{lr}\nTotal & 20\n\\end{tabular}\nEnd"
+        display = r"\[y=x^{2}\]"
+        second = first.replace("Equation 7", "Equation 7\n" + display)
+        for other in (first, second.replace("20", "19"), second.replace("20", "2 0"),
+                      second.replace("a=1", "a=2"), second.replace(display, r"\[=\]"),
+                      second.removesuffix("\nEnd"), second.replace("Equation 7", ""),
+                      second.replace(display, display * 2), second.replace(display, r"\[x=[UNREADABLE]\]"),
+                      second.replace(display, "transcription follows\n" + display)):
+            with self.subTest(other=other), patch("local_runtime.local_json_request",
+                    side_effect=[self.ocr_reply(first), self.ocr_reply(other)]) as call:
+                result = runtime.import_document(self.image_body())
+                self.assertEqual(call.call_count, 2)
+                page = result["pages"][0]
+                self.assertEqual(page["raw_response"], first)
+                self.assertNotIn(display, result["content"])
+                self.assertEqual(page["formula_retry"]["status"], "unresolved")
+                self.assertEqual(page["formula_retry"]["retry_response"], other)
+
+    def test_formula_gap_optional_request_failure_preserves_first_candidate(self):
+        runtime = LocalRuntime(self.root, model="minicpm-v4.7-1b")
+        first = "Equation 7\n\\begin{table}data\\end{table}"
+        for failure, code in ((LocalRuntimeError("local_model_timeout", "private"), "local_model_timeout"),
+                              (self.ocr_reply("partial", "length"), "incomplete_transcription"),
+                              (self.ocr_reply("filtered", "content_filter"), "transcription_refused"),
+                              ({}, "invalid_model_response")):
+            with self.subTest(code=code), patch("local_runtime.local_json_request",
+                    side_effect=[self.ocr_reply(first), failure]):
+                result = runtime.import_document(self.image_body())
+                self.assertTrue(result["requires_review"])
+                page = result["pages"][0]
+                self.assertEqual(page["raw_response"], first)
+                self.assertEqual(page["formula_retry"], {"status": "unresolved", "label": "Equation 7", "error": code})
+
+    def test_formula_gap_skips_other_models_existing_math_and_ordinary_headings(self):
+        table = "\n\\begin{tabular}{ll}A & B\\end{tabular}"
+        small = "minicpm-v4.7-1b"
+        for model, prefix in (("minicpm-v4.7-35b-a3b-q4", "Formula B"), ("other", "公式 1"),
+                              (small, "Formula B\n\\[f_0^1 x^{2} dx\\]"), (small, "Formula B\n$x^2$"),
+                              (small, "See Equation 7"), (small, "Formula B\nNotes on the data")):
+            with self.subTest(prefix=prefix), patch("local_runtime.local_json_request",
+                    side_effect=[self.ocr_reply(prefix + table)]) as call:
+                result = LocalRuntime(self.root, model=model).import_document(self.image_body())
+                self.assertEqual(call.call_count, 1)
+                self.assertNotIn("formula_retry", result["pages"][0])
+
     def test_endpoint_accepts_only_loopback_http_api_roots(self):
         for value, expected in (("http://localhost:8080", "http://localhost:8080/v1"),
                                 ("http://127.0.0.1:11434/v1/", "http://127.0.0.1:11434/v1"),

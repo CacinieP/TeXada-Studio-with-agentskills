@@ -218,6 +218,7 @@ dialog:modal { overscroll-behavior:contain; }
 dialog::backdrop { background:#020b1799;backdrop-filter:blur(3px);overflow:hidden;overscroll-behavior:contain; }
 #ocrDialog { width:min(1080px,calc(100vw - 28px)); }
 #ocrDialog [hidden] { display:none; }
+#ocrFormulaWarning { color:var(--warning);line-height:1.5;overflow-wrap:anywhere; }
 #ocrPageList { margin:0;padding:0;border:0; }
 .ocr-review-grid { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start; }
 .ocr-source-panel { min-width:0;margin:0;border:1px solid #2a5077;border-radius:6px;background:#07192d;overflow:hidden; }

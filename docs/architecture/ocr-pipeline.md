@@ -7,6 +7,13 @@ guards remain authoritative. This change does not restore the older PNG-only
 `/api/studio/ocr` endpoint or replace the current editor with the obsolete page.
 See [local Studio](../local-studio.md) for the current interface and API.
 
+For MiniCPM-V 4.7 1B, a standalone formula label immediately before a table
+can trigger one additional transcription of the original page. Studio compares
+the surrounding contents and selects one complete response for review.
+If the comparison fails or the second request fails, Studio keeps the first
+candidate and flags the gap. [Issue #124 observations](../evaluation-results/v47-1b-ocr-formula-01/README.md)
+include both responses for every successful retry.
+
 The independent `skills/doc-ocr-extract/scripts/ocr_extract.py` CLI is retained
 for MiniCPM-OCR experiments. It supports OpenAI-compatible transport and an
 explicit Ollama fallback, with its own candidate-only contract and archived
