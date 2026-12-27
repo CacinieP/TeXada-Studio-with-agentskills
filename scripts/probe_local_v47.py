@@ -10,18 +10,34 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-# Coverage anchors only: x^2 checks the integral region, not integral-sign accuracy.
-STUDIO_OCR_ANCHORS = (
-    'Physics Course Notes: Synthetic OCR Source', 'The kinetic energy',
-    'The identity', 'A definite integral', 'The sequence rule',
-    'x^2', 'a_{n+1}', '\\begin{tabular}', 'Alpha', 'Sum',
-)
+sys.path.insert(0, str(ROOT / 'webui'))
+from local_runtime import LocalRuntime, LocalRuntimeError, validate_base_url
+
+# These anchors measure coverage of the two fixed pages, not symbol accuracy.
+# In particular, x^2 identifies the integral region even if the sign is wrong.
+STUDIO_FIXTURES = {
+    'inlines-01.png': {
+        'output': 'studio-ocr.json',
+        'anchors': ('Physics Course Notes: Synthetic OCR Source', 'The kinetic energy',
+                    'The identity', 'A definite integral', 'The sequence rule',
+                    'mv^2', 'a^2-b^2', 'x^2', 'a_{n+1}'),
+        'rows': (('Alpha', '45'), ('Beta', '60'), ('Sum', '105')),
+    },
+    'beta4-acceptance/page.png': {
+        'output': 'studio-ocr-beta4.json',
+        'anchors': ('TeXada beta.4 validation sheet', 'SAMPLE-B4', 'Formula A', 'Formula B',
+                    r'\frac{5}{6}', 'x^2', 'End of original validation sheet'),
+        # The source deliberately prints 20, even though 12 + 7 = 19.
+        'rows': (('Alpha', '12'), ('Beta', '7'), ('total', '20')),
+    },
+}
 
 
 def sha256(path):
@@ -44,26 +60,57 @@ def probe_urls(base):
     return {'health': server + '/health', 'v1/models': server + '/v1/models'}
 
 
-def missing_studio_ocr_anchors(content):
-    return [anchor for anchor in STUDIO_OCR_ANCHORS if anchor not in content]
+def _compact(text):
+    """Ignore layout, common TeX spacing and optional braces around one script token."""
+    text = re.sub(r'\\(?:[,;:! ]|(?:quad|qquad|cdot)\b)', '', text)
+    text = re.sub(r'\\[dt]frac\b', r'\\frac', text)
+    text = ''.join(text.casefold().split())
+    return re.sub(r'([_^])\{([a-z0-9])\}', r'\1\2', text)
 
 
-def probe_studio_ocr(base, model, image, out):
-    sys.path.insert(0, str(ROOT / 'webui'))
-    from local_runtime import LocalRuntime
+def missing_studio_ocr_anchors(content, fixture='inlines-01.png'):
+    spec = STUDIO_FIXTURES[fixture]
+    # Check cells only in the table. The prose also mentions Alpha, Beta and the totals.
+    content = re.sub(r'\\(begin|end)\s+\{tabular\}', r'\\\1{tabular}', content)
+    before, start, rest = content.partition(r'\begin{tabular}')
+    table, end, after = rest.partition(r'\end{tabular}')
+    body = _compact(before + '\n' + after)
+    missing = [a for a in spec['anchors'] if _compact(a) not in body]
+    if not start or not end:
+        return missing + ['tabular']
+    table = re.sub(r'\\(?:textbf|text|mathrm|mathbf)\{([^{}]*)\}', r'\1', table)
+    rows = set()
+    for row in re.split(r'\\\\|\\(?:hline|toprule|midrule|bottomrule)\b', table):
+        cells = row.replace('$', '').strip().split('&')
+        if len(cells) == 2:
+            rows.add(tuple(_compact(cell) for cell in cells))
+    for label, value in spec['rows']:
+        if (label.casefold(), value) not in rows:
+            missing.append(f'{label} & {value}')
+    return missing
 
+
+def probe_studio_ocr(base, model, fixture, out):
+    image = ROOT / 'samples/ocr' / fixture
     runtime = LocalRuntime(out / 'studio-state', base_url=base, model=model)
-    record = runtime.import_document({
-        'name': image.name, 'mime_type': 'image/png',
-        'data_base64': base64.b64encode(image.read_bytes()).decode(),
-        'max_pages': 1, 'page_start': 1,
-    })
-    missing = missing_studio_ocr_anchors(record['content'])
-    result = {'status': 'INCOMPLETE' if missing else 'OK', 'missing_anchors': missing,
-              'review_status': 'pending', **record}
-    (out / 'studio-ocr.json').write_text(json.dumps(result, ensure_ascii=False, indent=2))
-    print(model, 'Studio OCR', result['status'], 'missing', missing, flush=True)
-    return not missing
+    try:
+        record = runtime.import_document({
+            'name': image.name, 'mime_type': 'image/png',
+            'data_base64': base64.b64encode(image.read_bytes()).decode(),
+            'max_pages': 1, 'page_start': 1,
+        })
+    except LocalRuntimeError as exc:
+        result = {'status': 'ERROR', 'source_name': image.name, 'reason': exc.code}
+        detail = exc.code
+    else:
+        missing = missing_studio_ocr_anchors(record['content'], fixture)
+        result = {'status': 'INCOMPLETE' if missing else 'OK', 'missing_anchors': missing,
+                  'review_status': 'pending', **record}
+        detail = f'missing {missing}'
+    (out / STUDIO_FIXTURES[fixture]['output']).write_text(
+        json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(model, 'Studio OCR', fixture, result['status'], detail, flush=True)
+    return result['status'] == 'OK'
 
 
 def main():
@@ -74,8 +121,10 @@ def main():
     parser.add_argument('--projector', type=Path, required=True)
     parser.add_argument('--outdir', type=Path, required=True)
     args = parser.parse_args()
+    args.base = validate_base_url(args.base)
     out = args.outdir
     out.mkdir(parents=True, exist_ok=False)
+    failed = []
     meta = {'schema_version': 1, 'model': args.model,
             'model_file': args.model_file.name, 'model_sha256': sha256(args.model_file),
             'model_bytes': args.model_file.stat().st_size,
@@ -88,6 +137,7 @@ def main():
             meta[route] = get_json(url)
         except Exception as exc:
             meta[route] = {'error_type': type(exc).__name__}
+            failed.append(route)
     (out / 'identity.json').write_text(json.dumps(meta, indent=2))
     for catalog, folder in [('smoke_cases.json', 'repair-smoke'),
                             ('active_calculus_cases.json', 'repair-calculus')]:
@@ -98,6 +148,8 @@ def main():
         (out / (folder + '-process.json')).write_text(json.dumps(
             {'exit_code': result.returncode, 'stdout': result.stdout, 'stderr': result.stderr}, indent=2))
         print(args.model, folder, 'exit', result.returncode, flush=True)
+        if result.returncode:
+            failed.append(folder)
     spec = importlib.util.spec_from_file_location('probe_ocr', ROOT / 'skills/doc-ocr-extract/scripts/ocr_extract.py')
     ocr = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ocr)
@@ -105,10 +157,18 @@ def main():
     status, reason, payload = ocr.extract(image.read_bytes(), model=args.model,
         base=args.base, prompt=ocr.DEFAULT_PROMPT, transport='openai', timeout=180)
     (out / 'ocr.json').write_text(json.dumps({'status': status, 'reason': reason,
-        'source_sha256': sha256(image), 'review_status': 'pending', **payload}, ensure_ascii=False, indent=2))
+        'source_sha256': sha256(image), 'review_status': 'pending', **payload}, ensure_ascii=False, indent=2),
+        encoding='utf-8')
     print(args.model, 'OCR', status, reason, flush=True)
-    studio_ok = probe_studio_ocr(args.base, args.model, image, out)
-    return 0 if studio_ok else 1
+    if status != 'OK':
+        failed.append('ocr')
+    for fixture in STUDIO_FIXTURES:
+        if not probe_studio_ocr(args.base, args.model, fixture, out):
+            failed.append(fixture)
+    if failed:
+        print('Failed probes:', ', '.join(failed), file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == '__main__':

@@ -142,8 +142,14 @@ MiniCPM-V 4.7 1B 的 Studio 转写使用上游 instruct/OCR 采样配置
 LaTeX 表格要求放在同一条 user 消息中，避免贪心解码与长 system prompt 组合导致
 只返回表格。每页导入记录中的 `request_profile` 标记实际使用的配置；其他模型保持
 原有请求。该配置用于改善整页覆盖，不代表公式或文字已经通过准确率验收。
-`scripts/probe_local_v47.py` 会同时检查通用 OCR CLI 与 Studio 导入链路；Studio
-部分缺少固定样例的正文或公式锚点时返回非零退出码。
+识别配置时兼容内置别名、`openbmb/MiniCPM-V-4.7-1B`、GGUF 文件名和完整路径。
+只检查模型 ID 的最后一段，发送请求时保留服务返回的完整 ID。
+
+[`scripts/probe_local_v47.py` 的复测步骤](evaluation-results/v47-1b-ocr-coverage-01/README.md#reproduction)
+涵盖本机服务、两组修复、通用 OCR CLI 和两张 Studio 样图。探针单独检查正文、
+各处公式和表格内的行值，忽略常见空白及上下标的等价写法。身份查询出错、
+任一修复进程非零退出、CLI 状态非 `OK` 或任一 Studio 样图未通过都会导致非零退出。
+这些固定样图的检查仅用于回归测试，实际导入仍需人工审阅。
 
 本地模式仅允许 HTTP 回环地址：`localhost`、`127.0.0.1`、`[::1]`。请求绕过环境与系统代理，拒绝重定向，不读取或发送云 API Key，也没有云端自动回退。
 

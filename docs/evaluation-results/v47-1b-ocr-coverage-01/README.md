@@ -29,7 +29,7 @@ The new contract uses the upstream MiniCPM-V 4.7 instruct/OCR sampling values:
 `presence_penalty=0`, and llama.cpp `repeat_penalty=1.03`. Thinking remains
 disabled. Other Studio models retain the previous request contract.
 
-The final full probe completed the existing repair arms (4 smoke and 23
+The original probe at `ccbbcbb` completed the repair arms (4 smoke and 23
 calculus model HTTP calls), the generic OCR CLI probe, and the Studio OCR
 probe. Studio reported `status=OK`, `missing_anchors=[]`, and
 `request_profile=minicpm-v4.7-1b-instruct`. Its sanitized record is preserved in
@@ -39,6 +39,49 @@ Residual model errors were still observed during development, including an
 integral sign transcribed as `f_0^1` and a malformed `tabular` preamble. These
 are why the probe checks region-content anchors such as `x^2`, rather than
 claiming formula-symbol accuracy. Human review remains mandatory.
+
+## Follow-up on PR #123
+
+With no `--alias`, llama-server reported the full GGUF path. At `ccbbcbb`,
+the connection check succeeded but Studio used the generic request. The
+result contained only the 113-character table. Studio now selects the 1B
+profile from the final path component and preserves the server's exact ID.
+
+For each prompt we started one server without an alias and one with
+`--alias minicpm-v4.7-1b-q4_k_m`. Both used the files above and
+`--ctx-size 8192 --parallel 1 -ngl 99 --jinja --reasoning off --no-webui`.
+We imported each image three times per server. For each development prompt
+we ran the full probe for the first pair on the alias server. For the final
+prompt we ran the full probe for the first pair on **both** servers. All other
+pairs used the same `probe_studio_ocr` function with fresh output directories.
+
+| 1B request | Inlines | Beta.4 | Missed checks |
+| --- | --- | --- | --- |
+| Original PR prompt with model ID fix | 6/6 | 4/6 | Invalid table environments (`tabT`, `tabe`) |
+| Detailed column and row instructions | 6/6 | 4/6 | Formula B heading present but integral omitted twice |
+| Short table instructions and explicit display math reminder | 5/6 | 6/6 | One math-mode `array` in place of `tabular` |
+| Final prompt specifying tables outside math mode | 6/6 | 5/6 | One missing integral after the Formula B heading |
+
+The first full probe exited 1 on the malformed beta.4 table. The second
+exited 0, but the extra trials exposed the missing integral. The third
+exited 1 because Studio's table tools need a `tabular` environment. The final
+prompt also asks for tables outside math mode. Sampling and the generic
+request remain unchanged.
+
+Both final full probes exited 0. Each completed 4 smoke and 23 calculus
+model requests with no environment failures, generic CLI OCR and both
+Studio imports. Across all final trials, the GGUF path passed 6/6 and the
+alias passed 5/6. All twelve used the 1B profile and none returned just
+a table. The third alias trial on beta.4 omitted the entire integral.
+The probe reported `INCOMPLETE` with missing anchor `x^2`. The candidate
+still requires review. Even passing candidates can contain incorrect
+integral signs, missing math delimiters or invalid column specifications.
+
+[Sanitized retest data](retest.json) includes all five failed development
+responses and all twelve final responses. The prompt hash covers the UTF-8
+text of `_MINICPM_V47_1B_PROMPT` before Studio adds the page number.
+These are repeated stochastic observations on two synthetic inputs.
+They do not establish a general success rate.
 
 ## Reproduction
 
@@ -53,6 +96,17 @@ With a compatible server and the verified files already present:
   --outdir /tmp/v47-ocr-coverage-probe
 ```
 
-The command writes separate `ocr.json` and `studio-ocr.json` records. It exits
-nonzero when the Studio candidate lacks the fixed fixture's page-coverage
-anchors. A fresh output directory is required for each run.
+To test an unaliased server, pass the exact ID returned by `/v1/models`
+as the quoted `--model` argument. Use a fresh output directory for each run.
+Keep raw results local because the model ID can include a private path.
+
+The command records generic CLI output in `ocr.json` and Studio imports in
+`studio-ocr.json` and `studio-ocr-beta4.json`. The inlines check requires
+all four math regions. The beta.4 check includes both formulas, the footer
+and the printed total of 20. Both check label/value pairs inside a
+`tabular` environment. The probe tolerates line wrapping, TeX spacing and
+optional braces in single-token scripts.
+
+A failed `/health` or `/v1/models` request, either repair process exiting
+nonzero, a CLI status other than `OK`, or either Studio import failing its
+checks produces a nonzero exit. Each stage retains its own result.

@@ -48,13 +48,18 @@ _MINICPM_V47_1B_PROMPT = (
     "Include every heading, paragraph, formula, and table; do not omit sections or stop after a table. "
     "Preserve the visible mathematics without solving or correcting it. "
     "Use $...$ for inline formulas and \\[...\\] for display formulas. "
-    "Use LaTeX tabular environments for tables, never HTML or Markdown tables. "
+    "Keep every displayed equation, including those next to tables. "
+    "Use \\begin{tabular} and \\end{tabular} outside math mode with & between cells, "
+    "never HTML or Markdown tables. "
     "Return only the LaTeX document body, without a preamble or commentary."
 )
 
 
 def _is_minicpm_v47_1b(model):
-    return model.casefold().startswith(("minicpm-v-4.7-1b", "minicpm-v4.7-1b"))
+    # Without --alias, llama-server can advertise the full GGUF path. Match
+    # only the final component and keep the original model ID on the wire.
+    name = model.replace("\\", "/").rsplit("/", 1)[-1].casefold()
+    return re.match(r"minicpm-v-?4[._]7-1b(?:$|[-:_.])", name) is not None
 
 
 class LocalRuntimeError(ValueError):
