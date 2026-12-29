@@ -700,6 +700,10 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   assert.match(get('ocrFormulaWarning').textContent,/第 1 页「Formula B」.*漏掉.*首次识别/);
   assert.equal(get('ocrCandidate').value,'retry candidate');assert.equal(get('ocrName').value,'retry.tex');
   assert.equal(get('ocrDialog').open,true);assert.equal(run('busy'),false);
+  run('presentOcrPages({pages:[{page:3,integral_retry:{status:"used"}},{page:4,integral_retry:{status:"unresolved"}}]},ocrB)');
+  assert.equal(get('ocrFormulaWarning').hidden,false);
+  assert.match(get('ocrFormulaWarning').textContent,/第 3 页已根据原图重读定积分.*第 4 页.*保留首次结果.*积分号和上下限/);
+  assert.doesNotMatch(get('ocrFormulaWarning').textContent,/Formula B/);
 
   // PDF page splitting: chosen ranges reach the request and the review dialog splits per page.
   run('cancelOcrReview();openImportPanel();chooseOcrFile(ocrA);');

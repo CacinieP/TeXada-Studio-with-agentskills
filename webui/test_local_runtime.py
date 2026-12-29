@@ -91,6 +91,96 @@ class LocalRuntimeTest(unittest.TestCase):
         return {"choices": [{"message": {"content": content}, "finish_reason": finish}],
                 "usage": {"completion_tokens": 42}}
 
+    def test_integral_retry_replays_archived_pages_without_rewriting_the_evidence(self):
+        root = Path(__file__).resolve().parents[1]
+        archive = root / "docs/evaluation-results/v47-1b-ocr-formula-01/retest.json"
+        rows = json.loads(archive.read_text(encoding="utf-8"))["unseeded_imports"]
+        runtime = LocalRuntime(self.root, model="minicpm-v4.7-1b-q4_k_m")
+        second = r"\int_{0}^{1} x^2 dx = \frac{1}{3}."
+        for row in rows:
+            raw = row["raw_response"]
+            with self.subTest(image=row["image"], model=row["model_id_form"], trial=row["trial"]), \
+                    patch("local_runtime.local_json_request",
+                          side_effect=[self.ocr_reply(raw), self.ocr_reply(second)]) as call:
+                result = runtime.import_document(self.image_body())
+                saved = self.root / "imports" / result["id"] / "candidate.json"
+                page = json.loads(saved.read_text(encoding="utf-8"))["pages"][0]
+                self.assertTrue(result["requires_review"])
+                self.assertEqual(page["raw_response"], raw)
+                self.assertIn(page["text"], result["content"])
+                if "f_0" not in raw:
+                    self.assertEqual(call.call_count, 1)
+                    self.assertNotIn("integral_retry", page)
+                    continue
+                self.assertEqual(page["text"], raw.replace("f_0^1", r"\int_{0}^{1}").replace("f_0", r"\int_{0}^{1}"))
+                self.assertEqual(page["integral_retry"]["status"], "used")
+                self.assertEqual(page["integral_retry"]["retry_response"], second)
+                first, retry = (c.args[1] for c in call.call_args_list)
+                self.assertEqual(first["messages"][0]["content"][1], retry["messages"][0]["content"][1])
+                self.assertEqual(first["temperature"], 0.7)
+                self.assertEqual(retry["temperature"], 0)
+                self.assertEqual([m["role"] for m in retry["messages"]], ["user"])
+                prompt = retry["messages"][0]["content"][0]["text"]
+                self.assertIn("actual visible limits", prompt)
+                for token in ("Physics Course", "x^2", "f_0", r"\frac", "0", "1"):
+                    self.assertNotIn(token, prompt)
+
+    def test_integral_retry_needs_a_matching_read_and_preserves_other_functions(self):
+        runtime = LocalRuntime(self.root, model="/models/MiniCPM-V-4_7-1B-Q4_K_M.gguf")
+        for op in (r"\int_2", "f_2", "f^5_2"):
+            first = "Function $f_2(t)$. 定积分为 $" + op + r" t^{3}\,dt$. Next $f_2$."
+            second = r"\[\int_{2}^{5} t^3 dt\]"
+            with self.subTest(op=op), patch("local_runtime.local_json_request",
+                    side_effect=[self.ocr_reply(first), self.ocr_reply(second)]):
+                page = runtime.import_document(self.image_body())["pages"][0]
+                self.assertEqual(page["text"], r"Function $f_2(t)$. 定积分为 $\int_{2}^{5} t^{3}\,dt$. Next $f_2$.")
+
+    def test_integral_retry_never_guesses_or_uses_a_conflicting_result(self):
+        runtime = LocalRuntime(self.root, model="minicpm-v4.7-1b")
+        first = r"A definite integral is $f_2^5 t^3 dt = 7$."
+        good = r"\int_2^5 t^3 dt = 7"
+        for other in (good.replace("_2", "_3"), good.replace("^5", "^6"), good.replace("^5", ""),
+                      good.replace("dt", "dx"), good.replace("t^3", "t^2"), good.replace("7", "8"),
+                      good.replace("^5", r"^{\foo}"), good + "\n" + good, "[UNREADABLE]", first):
+            with self.subTest(other=other), patch("local_runtime.local_json_request",
+                    side_effect=[self.ocr_reply(first), self.ocr_reply(other)]) as call:
+                page = runtime.import_document(self.image_body())["pages"][0]
+                self.assertEqual(call.call_count, 2)
+                self.assertEqual(page["text"], first)
+                self.assertEqual(page["integral_retry"]["status"], "unresolved")
+                self.assertEqual(page["integral_retry"]["retry_response"], other)
+        with patch("local_runtime.local_json_request", side_effect=[
+                self.ocr_reply(first), LocalRuntimeError("local_model_timeout", "private")]):
+            page = runtime.import_document(self.image_body())["pages"][0]
+            self.assertEqual(page["text"], first)
+            self.assertEqual(page["integral_retry"], {"status": "unresolved", "error": "local_model_timeout"})
+
+    def test_integral_retry_accepts_adjacent_differential_without_joining_numbers(self):
+        runtime = LocalRuntime(self.root, model="minicpm-v4.7-1b")
+        first = r"A definite integral is $f_0^1x^2dx=10$."
+        for number, status in (("10", "used"), ("1 0", "unresolved")):
+            second = r"\int_{0}^{1} x^2 dx = " + number
+            with self.subTest(number=number), patch("local_runtime.local_json_request",
+                    side_effect=[self.ocr_reply(first), self.ocr_reply(second)]):
+                page = runtime.import_document(self.image_body())["pages"][0]
+                self.assertEqual(page["integral_retry"]["status"], status)
+                self.assertTrue(page["text"].endswith("x^2dx=10$."))
+
+    def test_integral_retry_skips_ordinary_functions_ambiguous_pages_and_other_models(self):
+        small = "minicpm-v4.7-1b"
+        suspect = r"A definite integral is $f_0 x^2 dx$."
+        for model, raw in ((small, r"$f_0 x^2 dx$"), (small, r"A definite integral of $f_0(x)$ is shown."),
+                           (small, r"The indefinite integral is $f_0 x^2 dx$."),
+                           (small, r"A definite integral is $\int_0^1 f_0(x) dx$."),
+                           (small, r"定积分 $\int_{a}^{b} t^2 dt$."), (small, suspect + " " + suspect),
+                           ("minicpm-v4.7-35b-a3b-q4", suspect), ("other", suspect)):
+            with self.subTest(model=model, text=raw), patch("local_runtime.local_json_request",
+                    side_effect=[self.ocr_reply(raw)]) as call:
+                page = LocalRuntime(self.root, model=model).import_document(self.image_body())["pages"][0]
+                self.assertEqual(call.call_count, 1)
+                self.assertEqual(page["text"], raw)
+                self.assertNotIn("integral_retry", page)
+
     def test_formula_gap_rereads_image_once_and_keeps_both_archived_responses(self):
         root = Path(__file__).resolve().parents[1]
         archive = root / "docs/evaluation-results/v47-1b-ocr-coverage-01/retest.json"
@@ -107,9 +197,12 @@ class LocalRuntimeTest(unittest.TestCase):
         self.assertEqual([msg["role"] for msg in retry["messages"]], ["user"])
         prompt = retry["messages"][0]["content"][0]["text"]
         self.assertIn("each formula label", prompt)
+        self.assertIn("visible signs and limits", prompt)
+        self.assertEqual(initial["temperature"], 0.7)
+        self.assertEqual(retry["temperature"], 0)
         for token in ("SAMPLE-B4", "Formula B", "x^2", "Reference table"):
             self.assertNotIn(token, prompt)
-        self.assertEqual({k: v for k, v in initial.items() if k != "messages"},
+        self.assertEqual({k: v for k, v in {**initial, "temperature": 0}.items() if k != "messages"},
                          {k: v for k, v in retry.items() if k != "messages"})
         self.assertTrue(result["requires_review"])
         self.assertIn(second, result["content"])

@@ -43,9 +43,15 @@ _MINICPM_V47_1B_SAMPLING = {
     "temperature": 0.7, "top_p": 0.95, "top_k": 100, "min_p": 0.0,
     "presence_penalty": 0.0, "repeat_penalty": 1.03,
 }
+_INTEGRAL_PROMPT = (
+    "Transcribe only the definite integral on the page into LaTeX. "
+    "Use \\int_{...}^{...} with the actual visible limits, and copy the entire equation exactly as printed. "
+    "Do not solve, correct or guess. Return only the formula or [UNREADABLE]."
+)
 
 
 def _minicpm_ocr_prompt(page, *, retry):
+    limits = "Keep the visible signs and limits of every integral. " if retry else ""
     equations = (
         "Read each formula label together with the equation underneath it. "
         "Copy that equation before proceeding to the next heading or table. Never invent content. "
@@ -55,6 +61,7 @@ def _minicpm_ocr_prompt(page, *, retry):
         "Transcribe the entire page faithfully into LaTeX, from top to bottom. "
         "Include every heading, paragraph, formula, and table; do not omit sections or stop after a table. "
         "Preserve the visible mathematics without solving or correcting it. "
+        f"{limits}"
         "Use $...$ for inline formulas and \\[...\\] for display formulas. "
         f"{equations}"
         "Use \\begin{tabular} and \\end{tabular} outside math mode with & between cells, "
@@ -332,6 +339,64 @@ def _retry_restores_display(text, before, after):
     return False
 
 
+# Only re-read an explicitly named definite integral. Allow simple literal
+# bounds so a second response cannot introduce arbitrary TeX into the page.
+_DEFINITE_INTEGRAL = re.compile(r"\bdefinite\s+integral\b|(?<!不)定积分", re.I)
+_LIMIT = r"\s*([_^])\s*(\{(?:-?\d{1,12}|[a-zA-Z])\}|[a-zA-Z0-9])"
+_INTEGRAL_HEAD = re.compile(r"(?P<op>\\int|(?<![\w\\])f)(?P<scripts>(?:" + _LIMIT + r"){1,2})(?!\s*[_^])")
+
+
+def _integral_scripts(head):
+    return {key: value.strip("{}") for key, value in re.findall(_LIMIT, head["scripts"])}
+
+
+def _suspect_integral(text):
+    """Locate one ambiguous operator next to a definite-integral cue and differential."""
+    cues = list(_DEFINITE_INTEGRAL.finditer(text))
+    if len(cues) != 1:
+        return None
+    start = cues[0].end()
+    head = _INTEGRAL_HEAD.search(text, start)
+    if not head or not re.fullmatch(r"[\w\s,:：-]{0,48}(?:\$|\\[\[(])?\s*", text[start:head.start()]):
+        return None
+    scripts = _integral_scripts(head)
+    if len(scripts) != len(re.findall(_LIMIT, head["scripts"])):
+        return None
+    if head["op"] == r"\int" and len(scripts) == 2:
+        return None
+    tail = re.split(r"\$|\\[\])]|[。；]|(?<!\\);|\.(?!\d)|\n\s*\n", text[head.end():], maxsplit=1)[0].strip()
+    if (len(tail) > 256 or tail.startswith(("(", r"\left(", "=")) or r"\int" in tail
+            or not re.search(r"(?<![a-zA-Z\\])d\s*[a-zA-Z]\s*(?==|$)", tail)):
+        return None
+    return head, tail
+
+
+def _verified_integral_head(response, original, tail):
+    """Return only a verbatim operator and bounds from an independent matching read."""
+    formula = response.strip().rstrip(".。").strip()
+    for left, right in ((r"\[", r"\]"), (r"\(", r"\)"), ("$$", "$$"), ("$", "$")):
+        if formula.startswith(left) and formula.endswith(right):
+            formula = formula[len(left):-len(right)].strip().rstrip(".。")
+            break
+    head = _INTEGRAL_HEAD.match(formula)
+    if not head or head["op"] != r"\int":
+        return None
+    limits = _integral_scripts(head)
+    if len(limits) != 2 or not _integral_scripts(original).items() <= limits.items():
+        return None
+
+    def compact(value):
+        value = re.sub(r"\\[,;:! ]", " ", value)
+        value = re.sub(r"([_^])\{([a-zA-Z0-9])\}", r"\1\2", value)
+        # A printed differential may be adjacent (x^2dx) or spaced (x^2\,dx).
+        value = re.sub(r"\s+(?=d\s*[a-zA-Z]\s*(?:=|$))", "", value.strip())
+        return re.sub(r"(?<!\w) | (?!\w)", "", " ".join(value.split()))
+
+    if compact(formula[head.end():]) == compact(tail):
+        return head[0]
+    return None
+
+
 def _document(candidate_pages):
     """Produce one editable candidate, preserving explicit page boundaries."""
     bodies = []
@@ -461,12 +526,13 @@ class LocalRuntime:
             return first
         gap = _formula_gap(first["text"])
         if not gap:
-            return first
+            suspect = _suspect_integral(first["text"])
+            return self._reread_integral(image, settings, first, suspect) if suspect else first
         # #124: re-read the same image once. No OCR output goes into the prompt.
         label, before, after = gap
         retry = {"label": label, "status": "unresolved"}
         try:
-            second = self._request_transcription(image, settings, retry=True)
+            second = self._request_transcription(image, settings, retry="display")
         except LocalRuntimeError as exc:
             retry["error"] = exc.code
         else:
@@ -476,7 +542,25 @@ class LocalRuntime:
             retry.update(retry_response=second["raw_response"], retry_usage=second["usage"])
         return {**first, "formula_retry": retry}
 
-    def _request_transcription(self, image, settings, *, retry=False):
+    def _reread_integral(self, image, settings, first, suspect):
+        # Keep the raw full page for audit. Only the editable candidate can
+        # receive the independently read operator, never an inferred limit.
+        head, tail = suspect
+        retry = {"status": "unresolved"}
+        try:
+            second = self._request_transcription(image, settings, retry="integral")
+        except LocalRuntimeError as exc:
+            retry["error"] = exc.code
+        else:
+            retry.update(retry_response=second["raw_response"], retry_usage=second["usage"])
+            replacement = _verified_integral_head(second["text"], head, tail)
+            if replacement:
+                retry["status"] = "used"
+                text = first["text"]
+                first = {**first, "text": text[:head.start()] + replacement + text[head.end():]}
+        return {**first, "integral_retry": retry}
+
+    def _request_transcription(self, image, settings, *, retry=None):
         encoded = base64.b64encode(image["data"]).decode("ascii")
         image_content = {"type": "image_url", "image_url": {"url": f"data:{image['mime_type']};base64,{encoded}"}}
         if _is_minicpm_v47_1b(settings["model"]):
@@ -484,9 +568,15 @@ class LocalRuntime:
             # system prompt is combined with greedy decoding (#122). Keep the
             # full-page instruction in the user turn and use upstream sampling.
             request_profile = "minicpm-v4.7-1b-instruct"
-            sampling = _MINICPM_V47_1B_SAMPLING
+            # Only the independent re-read is greedy. Keep the first pass
+            # stochastic and require the same surrounding-content checks.
+            sampling = {**_MINICPM_V47_1B_SAMPLING, "temperature": 0} if retry else _MINICPM_V47_1B_SAMPLING
+            if retry == "integral":
+                prompt = _INTEGRAL_PROMPT
+            else:
+                prompt = _minicpm_ocr_prompt(image["page"], retry=retry == "display")
             messages = [{"role": "user", "content": [
-                {"type": "text", "text": _minicpm_ocr_prompt(image["page"], retry=retry)},
+                {"type": "text", "text": prompt},
                 image_content,
             ]}]
         else:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit local model probe: repair arms plus CLI and Studio PNG OCR coverage.
+"""Explicit local model probe: repair arms, CLI and Studio PNG OCR checks.
 
 No default endpoint or model: identity and output directory must be supplied.
 This is a deployment/contract probe, never an accuracy benchmark.
@@ -20,22 +20,23 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'webui'))
 from local_runtime import LocalRuntime, LocalRuntimeError, validate_base_url
 
-# These anchors measure coverage of the two fixed pages, not symbol accuracy.
-# In particular, x^2 identifies the integral region even if the sign is wrong.
+# Both fixed pages have the same integral. Check its sign and bounds separately
+# from coverage so a surviving x^2 cannot hide a dropped limit or a misread f.
 STUDIO_FIXTURES = {
     'inlines-01.png': {
         'output': 'studio-ocr.json',
         'anchors': ('Physics Course Notes: Synthetic OCR Source', 'The kinetic energy',
                     'The identity', 'A definite integral', 'The sequence rule',
-                    'mv^2', 'a^2-b^2', 'x^2', 'a_{n+1}'),
+                    'mv^2', 'a^2-b^2', 'a_{n+1}'),
+        'integral_region': ('A definite integral', 'The sequence rule'),
         'rows': (('Alpha', '45'), ('Beta', '60'), ('Sum', '105')),
     },
     'beta4-acceptance/page.png': {
         'output': 'studio-ocr-beta4.json',
         'anchors': ('TeXada beta.4 validation sheet', 'SAMPLE-B4', 'Formula A', 'Formula B',
                     'End of original validation sheet'),
-        'regions': (('Formula A', 'Formula B', r'\frac{5}{6}'),
-                    ('Formula B', 'Reference table', 'x^2')),
+        'regions': (('Formula A', 'Formula B', r'\frac{5}{6}'),),
+        'integral_region': ('Formula B', 'Reference table'),
         # The source deliberately prints 20, even though 12 + 7 = 19.
         'rows': (('Alpha', '12'), ('Beta', '7'), ('total', '20')),
     },
@@ -70,6 +71,32 @@ def _compact(text):
     return re.sub(r'([_^])\{([a-z0-9])\}', r'\1\2', text)
 
 
+def _integral_region(content, fixture):
+    start, end = STUDIO_FIXTURES[fixture]['integral_region']
+    before = _compact(content).partition(r'\begin{tabular}')[0]
+    return before.partition(_compact(start))[2].partition(_compact(end))[0]
+
+
+def studio_integral_errors(content, fixture='inlines-01.png'):
+    """Check the operator on the fixture integrand. None means the region is missing."""
+    prefix, anchor, _ = _integral_region(content, fixture).partition('x^2')
+    if not anchor:
+        return None
+    # Match only adjacent scripts, in either order. Do not borrow the power
+    # from x^2, a fraction elsewhere on the page or another integral.
+    script = r'[_^](?:\{[^{}]*\}|[a-z0-9])'
+    match = re.search(rf'(\\int|∫)?(?:\\(?:no)?limits)?((?:{script}){{0,2}})$', prefix)
+    bounds = re.findall(script, match[2])
+    errors = []
+    if not match[1]:
+        errors.append('sign')
+    if '_0' not in bounds:
+        errors.append('lower_limit')
+    if '^1' not in bounds:
+        errors.append('upper_limit')
+    return errors
+
+
 def missing_studio_ocr_anchors(content, fixture='inlines-01.png'):
     spec = STUDIO_FIXTURES[fixture]
     # Check cells only in the table. The prose also mentions Alpha, Beta and the totals.
@@ -83,6 +110,8 @@ def missing_studio_ocr_anchors(content, fixture='inlines-01.png'):
         region = _compact(before).partition(_compact(heading))[2].partition(_compact(boundary))[0]
         if _compact(anchor) not in region:
             missing.append(anchor)
+    if 'x^2' not in _integral_region(content, fixture):
+        missing.append('x^2')
     if not start or not end:
         return missing + ['tabular']
     table = re.sub(r'\\(?:textbf|text|mathrm|mathbf)\{([^{}]*)\}', r'\1', table)
@@ -111,9 +140,14 @@ def probe_studio_ocr(base, model, fixture, out):
         detail = exc.code
     else:
         missing = missing_studio_ocr_anchors(record['content'], fixture)
-        result = {'status': 'INCOMPLETE' if missing else 'OK', 'missing_anchors': missing,
+        errors = studio_integral_errors(record['content'], fixture)
+        status = 'INCOMPLETE' if missing else 'MISMATCH' if errors else 'OK'
+        result = {'status': status, 'missing_anchors': missing, 'integral_errors': errors,
                   'review_status': 'pending', **record}
-        detail = f'missing {missing}'
+        page = record['pages'][0]
+        first = page.get('formula_retry', {}).get('first_response', page['raw_response'])
+        result['first_integral_errors'] = studio_integral_errors(first, fixture)
+        detail = f'missing {missing}, integral errors {errors}'
     (out / STUDIO_FIXTURES[fixture]['output']).write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(model, 'Studio OCR', fixture, result['status'], detail, flush=True)

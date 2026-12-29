@@ -34,3 +34,5 @@
 - [MiniCPM-V 4.7 1B Studio OCR coverage](v47-1b-ocr-coverage-01/README.md) covers the table-only regression in #122 with a managed alias and a server-reported GGUF path.
 
 - [MiniCPM-V 4.7 1B labeled equations](v47-1b-ocr-formula-01/README.md) tracks #124 with repeated Studio imports, paired seeds, and the first and selected candidates.
+
+- [MiniCPM-V 4.7 1B integral signs and bounds](v47-1b-ocr-integral-01/README.md) tracks #126 with separate coverage, operator and limit checks on the same original pages.

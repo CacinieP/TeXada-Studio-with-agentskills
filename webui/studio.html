@@ -1415,8 +1415,14 @@ function presentOcrPages(result,file){
   const warning=$("ocrFormulaWarning");
   const gaps=allPages.filter(page=>page.formula_retry?.status==="unresolved")
     .map(page=>`第 ${page.page} 页「${page.formula_retry.label}」`);
-  warning.textContent=gaps.length?`${gaps.join("、")} 下方可能漏掉了公式。已保留首次识别结果，请对照原图核对。`:"";
-  warning.hidden=!gaps.length;
+  const notices=gaps.length?[`${gaps.join("、")} 下方可能漏掉了公式。已保留首次识别结果，请对照原图核对。`]:[];
+  for(const page of allPages){
+    if(!page.integral_retry)continue;
+    const status=page.integral_retry.status==="used"?"已根据原图重读定积分":"定积分重读未能确认，已保留首次结果";
+    notices.push(`第 ${page.page} 页${status}，请核对积分号和上下限。`);
+  }
+  warning.textContent=notices.join(" ");
+  warning.hidden=!notices.length;
   ocrImportRecord={d:result,file,drafts:new Map(allPages.map(page=>[page.page,page.body??page.text??""]))};
   ocrEdited=false;
   const pages=allPages.length>1?allPages:[];

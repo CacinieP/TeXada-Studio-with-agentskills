@@ -14,6 +14,14 @@ If the comparison fails or the second request fails, Studio keeps the first
 candidate and flags the gap. [Issue #124 observations](../evaluation-results/v47-1b-ocr-formula-01/README.md)
 include both responses for every successful retry.
 
+When there is no label gap, a single explicitly named definite integral with
+a suspect sign or missing bound can trigger a focused image read. Only a
+matching expression with both limits can supply the operator and bounds in
+the editable candidate. The full-page `raw_response` stays intact, and
+`integral_retry` records the focused response or error. Both retries use
+greedy decoding and share a limit of one extra request per page. See the
+[integral checks](../evaluation-results/v47-1b-ocr-integral-01/README.md).
+
 The independent `skills/doc-ocr-extract/scripts/ocr_extract.py` CLI is retained
 for MiniCPM-OCR experiments. It supports OpenAI-compatible transport and an
 explicit Ollama fallback, with its own candidate-only contract and archived
