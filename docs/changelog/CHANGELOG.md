@@ -1,6 +1,13 @@
 # Changelog
 
-> 中文版本矩阵、各版本独立发布说明与子模块变更索引见 **[版本发布与变更日志总览](README.md)**；最新正式版说明见 **[TeXada Studio v0.1.8](../releases/v0.1.8.md)**。
+> 中文版本矩阵、各版本独立发布说明与子模块变更索引见 **[版本发布与变更日志总览](README.md)**；最新正式版说明见 **[TeXada Studio v0.1.9](../releases/v0.1.9.md)**。
+
+## 0.1.9 — 2026-12-30
+
+- Improve MiniCPM-V 4.7 1B full-page OCR, missing labeled equations and definite integrals (#123, #125, #127).
+- Flag possible omissions and symbol disagreements. Offer reviewable column declarations for simple OCR tables without changing printed values (#128).
+- Check compiled PDF files, logs, references and comparable label numbers. Preview pages beyond 60 on demand.
+- Add an offline OCR replay and a CLI for reconciling source batches and proof pages.
 
 ## 0.1.8 — 2026-12-13
 

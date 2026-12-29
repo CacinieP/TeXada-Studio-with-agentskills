@@ -25,6 +25,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+
+from ocr_fidelity import inspect_page
 import zlib
 
 
@@ -656,11 +658,16 @@ class LocalRuntime:
             pages = []
             for image in images:
                 result = self._transcribe(image, settings)
+                body_text = _page_body(result["text"])
+                retry = result.get("formula_retry", {})
+                # Compare whole-page readings only. An integral retry is a fragment.
+                other = retry.get("first_response") or retry.get("retry_response") or result.get("raw_response")
+                fidelity = inspect_page(body_text, _page_body(other) if other else None)
                 pages.append({"page": image["page"], "width": image["width"], "height": image["height"],
                               "image_sha256": hashlib.sha256(image["data"]).hexdigest(),
                               "image_file": f"pages/page-{image['page']:06d}.png" if mime == "application/pdf" else "source" + extension,
                               "image_mime_type": image["mime_type"],
-                              "body": _page_body(result["text"]), **result})
+                              "body": body_text, "fidelity": fidelity, **result})
         content = _document(pages)
         safe_stem = re.sub(r"[^\w.-]", "-", Path(name).stem).strip(".-")[:100] or "document"
         record = {"id": import_id, "name": safe_stem + ".tex", "source_name": name,

@@ -705,6 +705,40 @@ const testWatchdog = setTimeout(() => { console.error("Studio behavior test did 
   assert.match(get('ocrFormulaWarning').textContent,/第 3 页已根据原图重读定积分.*第 4 页.*保留首次结果.*积分号和上下限/);
   assert.doesNotMatch(get('ocrFormulaWarning').textContent,/Formula B/);
 
+  // The header suggestion can only change an untouched draft after an explicit click.
+  context.headerRecord={content:"P\nold\nZ",pages:[{page:1,body:"old",fidelity:{
+    candidate:"new",findings:[{line:1,message:"核对列数"}]}}]};
+  get('ocrCandidate').value=context.headerRecord.content;
+  run('presentOcrPages(headerRecord,ocrB)');
+  assert.equal(get('btnOcrHeader').hidden,false);
+  assert.match(get('ocrHeaderDiff').textContent,/− old\n\+ new/);
+  assert.equal(get('ocrCandidate').value,"P\nold\nZ");
+  get('btnOcrHeader').onclick();
+  assert.equal(get('ocrCandidate').value,"P\nnew\nZ");
+  assert.equal(get('btnOcrHeader').hidden,true);
+  assert.equal(context.headerRecord.pages[0].body,"old");
+  get('ocrCandidate').value="manual edit";
+  get('btnOcrHeader').onclick();
+  assert.equal(get('ocrCandidate').value,"manual edit");
+  context.headerPages={pages:[...context.headerRecord.pages,{page:2,body:"other"}]};
+  run('presentOcrPages(headerPages,ocrB)');
+  get('btnOcrHeader').onclick();
+  assert.equal(get('ocrPageBody').value,'new');
+  assert.match(get('ocrCandidate').value,/new[\s\S]+other/);
+  get('ocrSourcePage').value='2';get('ocrSourcePage').listeners.get('change')();
+  assert.equal(get('ocrFidelity').hidden,true);
+
+  // Bind the total to the build, not to the length of the initial URL list.
+  run('previewPages=["/preview/p?page=1"];previewPage=59;bindPreview("book.tex","A",{page_base:"/preview/p",page_count:61,audit:{status:"review",findings:[{line:3,message:"<unknown>"}]}});');
+  get('pvNext').onclick();
+  assert.equal(get('pvPage').textContent,'61 / 61');
+  assert.match(get('pvImgWrap').innerHTML,/page=61/);
+  assert.equal(get('pvNext').disabled,true);
+  assert.match(get('pdfAuditBody').textContent,/第 3 行.*<unknown>/);
+  run('invalidatePreview()');
+  assert.equal(get('pdfAudit').hidden,true);
+  assert.equal(get('pdfAuditBody').textContent,'');
+
   // PDF page splitting: chosen ranges reach the request and the review dialog splits per page.
   run('cancelOcrReview();openImportPanel();chooseOcrFile(ocrA);');
   get('ocrStart').value='3';get('ocrPages').value='2';

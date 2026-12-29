@@ -1,6 +1,7 @@
 name: Windows bundle
 
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
     paths:
@@ -21,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-bundle-${{ github.ref }}
+  group: windows-bundle-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -75,14 +76,16 @@ jobs:
       - name: Prepare TeX resource cache
         shell: bash
         run: |
-          export PATH="$(cygpath -u "$USERPROFILE")/.texada/bin:$(cygpath -u "$USERPROFILE")/.texada/Library/bin:$PATH"
+          texada="$(cygpath -u "$USERPROFILE")/.texada"
+          export PATH="$texada/bin:$texada/Library/bin:$PATH"
           export TECTONIC_CACHE_DIR="$LOCALAPPDATA/TectonicProject/Tectonic/Cache"
           .venv/Scripts/python.exe scripts/prepare-local-tex.py --download-resources
 
       - name: Build self-contained Windows bundle
         shell: bash
         run: |
-          export PATH="$(cygpath -u "$USERPROFILE")/.texada/bin:$(cygpath -u "$USERPROFILE")/.texada/Library/bin:$PATH"
+          texada="$(cygpath -u "$USERPROFILE")/.texada"
+          export PATH="$texada/bin:$texada/Library/bin:$PATH"
           export TECTONIC_CACHE_DIR="$LOCALAPPDATA/TectonicProject/Tectonic/Cache"
           .venv/Scripts/python.exe desktop/build_windows_bundle.py --output dist-win --with-llama-server
 

@@ -348,3 +348,13 @@ dialog h2 { font-size:15px;font-weight:500;margin:0 0 12px; }
 .sample-group { margin-top:7px;border-top:1px solid var(--border-soft);padding-top:7px; }
 .sample-group summary { cursor:pointer;color:#658aad;font-size:10px;padding:5px 7px; }
 .sample-group summary span { float:right;color:#45698f; }
+
+/* Keep checks next to their source. Large reports scroll independently. */
+#pdfAudit { flex:none;margin:0 16px 8px;color:var(--text);font-size:12px;line-height:1.6; }
+#pdfAudit summary { cursor:pointer;color:#b6cfea; }
+#pdfAuditBody, #ocrFidelity { white-space:pre-wrap;overflow-wrap:anywhere;max-height:18vh;overflow:auto;padding:8px 10px;background:#0b233c;border:1px solid #305477;border-radius:6px; }
+#ocrFidelity { color:#ffdd9a;font-size:12px;line-height:1.6; }
+#ocrHeaderDiff { margin:6px 0;white-space:pre-wrap;color:#d8e8fb; }
+.ocr-source-image img { cursor:zoom-in; }
+.ocr-source-image:has(img.enlarged) { justify-content:flex-start; }
+.ocr-source-image img.enlarged { cursor:zoom-out;max-width:none;width:200%;flex-shrink:0; }

@@ -59,3 +59,16 @@ Studio 表格修复优先执行 0 模型调用的确定性单格重算；若简�
 
 当前功能以本页、各 Skill 和 [本地指南](local-studio.md) 为准。
 [技术报告](architecture/skills-technical-report.md) 与历史实验保留各自日期的设计和结果。
+
+## v0.1.9 校勘工具
+
+以下入口在本地运行。它们不授予模型写稿或执行任意脚本的权限。
+
+| 入口 | 使用位置 | 范围 |
+|---|---|---|
+| [doc-fidelity-audit](../skills/doc-fidelity-audit/SKILL.md) | OCR 逐页审阅与 CLI | 原始候选、符号差异、疑似漏项、简单表格列声明建议 |
+| [doc-pdf-verify](../skills/doc-pdf-verify/SKILL.md) | PDF 预览与 CLI | 成品摘要、页数和编译警告 |
+| [doc-crossref-audit](../skills/doc-crossref-audit/SKILL.md) | 同一份成品检查 | 字面引用和可比数字标签，不能断言链接跳到了正确命题 |
+| [doc-book-retypeset](../skills/doc-book-retypeset/SKILL.md) | 源码版 CLI | 同源分批导入的页序、覆盖、接续与人工校样记录 |
+
+详细结果见[固定样图离线回放](evaluation-results/v019-ocr-replay/README.md)。原页与成品双向核对的思路参考 [VesperaZephyr 的数学书重排实践](https://github.com/VesperaZephyr/agent-skills/tree/2bec7885285fefe3b930e19a649fa828b054257f/latex-book-retypeset)。这里使用 Studio 自己的候选、编译目录与审阅记录。

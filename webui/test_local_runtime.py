@@ -91,6 +91,19 @@ class LocalRuntimeTest(unittest.TestCase):
         return {"choices": [{"message": {"content": content}, "finish_reason": finish}],
                 "usage": {"completion_tokens": 42}}
 
+    def test_import_archives_table_advice_without_touching_printed_values(self):
+        raw = "\n".join([r"\begin{tabular}[t]", r"Item & Units \\", r"Alpha & 12 \\",
+                         r"Beta & 7 \\", r"total & 20 \\", r"\end{tabular}"])
+        runtime = LocalRuntime(self.root, model="minicpm-v4.7-1b")
+        with patch("local_runtime.local_json_request", return_value=self.ocr_reply(raw)):
+            result = runtime.import_document(self.image_body())
+        saved = self.root / "imports" / result["id"] / "candidate.json"
+        page = json.loads(saved.read_text(encoding="utf-8"))["pages"][0]
+        self.assertEqual(page["raw_response"], raw)
+        self.assertIn(raw, result["content"])
+        self.assertEqual(page["fidelity"]["candidate"], raw.replace("[t]", "[t]{lr}"))
+        self.assertEqual(page["fidelity"]["findings"][0]["code"], "table_declaration")
+
     def test_integral_retry_replays_archived_pages_without_rewriting_the_evidence(self):
         root = Path(__file__).resolve().parents[1]
         archive = root / "docs/evaluation-results/v47-1b-ocr-formula-01/retest.json"
