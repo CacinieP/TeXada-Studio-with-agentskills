@@ -110,6 +110,11 @@ def missing_studio_ocr_anchors(content, fixture='inlines-01.png'):
         region = _compact(before).partition(_compact(heading))[2].partition(_compact(boundary))[0]
         if _compact(anchor) not in region:
             missing.append(anchor)
+    # Fixture-only equality check. In a real document we cannot infer the LHS.
+    if fixture == 'inlines-01.png' and 'mv^2' not in missing:
+        energy = _compact(before).partition('thekineticenergy')[2].partition('theidentity')[0]
+        if not re.search(r'(?:(?<![a-z])|(?<=is))e=\\frac(?:1|\{1\})(?:2|\{2\})mv\^2(?!\d)', energy):
+            missing.append('E=1/2 mv^2')
     if 'x^2' not in _integral_region(content, fixture):
         missing.append('x^2')
     if not start or not end:

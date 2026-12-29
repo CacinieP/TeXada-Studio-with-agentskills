@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from document_store import DocumentStore, DocumentError, document_name, document_text, text_hash
+from pdf_audit import audit_pdf
 from local_runtime import (
     DEFAULT_BASE,
     DEFAULT_MODEL,
@@ -612,7 +613,7 @@ def _studio_compile(content: str, name: str, tag: str):
         texf = directory / "main.tex"
         texf.write_text(content, encoding="utf-8")
         # A local Studio never downloads TeX packages during an edit/preview.
-        command = [_tectonic_command(), "--untrusted", "--only-cached", "--keep-logs",
+        command = [_tectonic_command(), "--untrusted", "--only-cached", "--keep-logs", "--keep-intermediates",
                    "-o", str(directory), str(texf)]
         try:
             run = subprocess.run(command, cwd=directory, capture_output=True, timeout=120,
@@ -635,17 +636,22 @@ def _studio_compile(content: str, name: str, tag: str):
                     "diagnostic": diagnostic}
         base = f"/api/studio/preview/{quote(name)}/{tag}"
         result.update(compile_ok=True, pdf=f"/api/studio/pdf/{quote(name)}/{tag}", log=log)
-        page_count = 1
+        page_count = 0
         try:
             info = subprocess.run(["pdfinfo", str(directory / "main.pdf")],
                                   capture_output=True, timeout=10, **_subprocess_window_kwargs())
-            match = _re.search(r"^Pages:\s+(\d+)", _subprocess_text(info.stdout), _re.MULTILINE)
+            match = _re.search(r"^Pages:\s+(\d{1,9})\b", _subprocess_text(info.stdout), _re.MULTILINE)
             if match:
                 page_count = int(match.group(1))
         except (OSError, subprocess.SubprocessError):
             pass
-        result["page_count"] = page_count
-        result["pages"] = [f"{base}?page={page}" for page in range(1, min(page_count, 60) + 1)]
+        result["audit"] = audit_pdf(content, directory, page_count)
+        # The initial URL list stays small. Later pages are rendered on demand,
+        # using the page count bound to this build, not a client-supplied count.
+        result["page_count"] = page_count or 1
+        result["page_count_known"] = page_count > 0
+        result["page_base"] = base
+        result["pages"] = [f"{base}?page={page}" for page in range(1, min(page_count or 1, 60) + 1)]
         try:
             _render_preview_page(directory, 1)
         except HTTPException:
@@ -700,16 +706,17 @@ def studio_pdf(name: str, tag: str, token: str = Query("")):
 
 
 @app.get("/api/studio/preview/{name}/{tag}")
-def studio_preview(name: str, tag: str, token: str = Query(""), page: int = Query(1, ge=1, le=60)):
+def studio_preview(name: str, tag: str, token: str = Query(""), page: int = Query(1, ge=1, le=999999999)):
     _guard(token)
     directory = _artifact_directory(name, tag)
     if not (directory / "main.pdf").is_file():
         raise HTTPException(status_code=404, detail="no preview")
     manifest = directory / "manifest.json"
+    count = 1
     if manifest.is_file():
         count = json.loads(manifest.read_text(encoding="utf-8")).get("page_count", 1)
-        if page > count:
-            raise HTTPException(status_code=404, detail="no page")
+    if page > count:
+        raise HTTPException(status_code=404, detail="no page")
     return FileResponse(_render_preview_page(directory, page), headers={"Cache-Control": "private, max-age=3600"})
 
 

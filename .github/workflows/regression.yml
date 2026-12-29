@@ -1,6 +1,7 @@
 name: Studio regression
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
@@ -10,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: studio-regression-${{ github.ref }}
+  group: studio-regression-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -62,6 +63,8 @@ jobs:
       - name: OCR extraction and reviewed layout regression
         shell: bash
         run: python -m unittest discover -s skills/doc-ocr-extract/tests -p 'test_*.py'
+      - name: Book review regression
+        run: python -m unittest discover -s skills/doc-book-retypeset/tests -p 'test_*.py'
       - name: JavaScript behavior regression
         shell: bash
         run: |

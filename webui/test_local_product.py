@@ -486,6 +486,35 @@ class LocalProductTest(unittest.TestCase):
         self.assertEqual(downloaded.content, b"%PDF-1.7\nfixture")
         self.assertIn("application/pdf", downloaded.headers["content-type"])
 
+    def test_last_page_is_lazy_and_audit_matches_the_current_build(self):
+        rendered = []
+        def run(command, **kwargs):
+            if command[0] == studio._tectonic_command():
+                self.assertIn("--keep-intermediates", command)
+                dest = Path(kwargs["cwd"])
+                (dest / "main.pdf").write_bytes(b"%PDF-1.7\nfixture\n%%EOF\n")
+                (dest / "main.log").write_text("Missing character: glyph", encoding="utf-8")
+                (dest / "main.aux").write_text(r"\newlabel{eq:3}{{2}{61}}", encoding="utf-8")
+            elif command[0] == "pdfinfo":
+                return SimpleNamespace(returncode=0, stdout="Pages: 61\n", stderr="")
+            elif command[0] == "pdftoppm":
+                rendered.append(int(command[2]))
+                Path(command[-1] + ".png").write_bytes(b"fixture")
+            else:
+                self.fail("Unexpected command")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with patch.object(studio.subprocess, "run", side_effect=run):
+            result = self.post("preview", {"name": "book.tex", "content": r"\label{eq:3}"}).json()
+            self.assertTrue(result["compile_ok"])
+            self.assertEqual(result["page_count"], 61)
+            self.assertEqual(rendered, [1])
+            self.assertEqual(result["audit"]["status"], "review")
+            self.assertEqual({i["code"] for i in result["audit"]["findings"]}, {"number_drift", "missing_glyph"})
+            for page, status in ((61, 200), (62, 404)):
+                self.assertEqual(self.client.get(result["page_base"], params={**self.auth, "page": page}).status_code, status)
+            self.assertEqual(rendered, [1, 61])
+
     def test_recompiling_unchanged_source_keeps_each_pdf_and_preview_immutable(self):
         generation = 0
 

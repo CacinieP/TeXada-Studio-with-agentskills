@@ -1,10 +1,12 @@
 # TeXada Studio User Manual
 
-[中文用户手册](README.md) · [Download Latest v0.1.8](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [Changelog & Releases](docs/changelog/README.md) · [Troubleshooting](docs/troubleshooting.md) · [System Architecture](docs/architecture/README.md) · [Documentation Index](docs/index.md)
+[中文用户手册](README.md) · [Download Latest v0.1.9](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [Changelog & Releases](docs/changelog/README.md) · [Troubleshooting](docs/troubleshooting.md) · [System Architecture](docs/architecture/README.md) · [Documentation Index](docs/index.md)
 
 **TeXada Studio** is a **local, privacy-first LaTeX writing, image/PDF import, and AI-assisted review workspace** that runs entirely on your own computer.
 
 It brings together LaTeX editing, offline CJK-ready PDF compilation and preview, formula/table/cleanup diagnostics, and side-by-side repair review in a single window. Recognition, repair, and compilation run locally by default and work offline. You can enable ModelBest API cloud assistance for an individual repair job.
+
+**Proofreading in v0.1.9.** Zoom the source page, review possible symbol changes and compare table declaration suggestions before applying them to a draft. Expand the PDF checks after compiling to review glyph, reference and numbering warnings. Long previews load additional pages on demand. [Release notes](docs/releases/v0.1.9.md)
 
 ![TeXada Studio Workspace Overview](docs/images/studio-overview.png)
 
@@ -169,7 +171,7 @@ For detailed troubleshooting, see the [Installation & Usage Troubleshooting Guid
 ## Documentation & License
 
 - **Guides & CLI**: [Local Deployment Guide](docs/local-studio.md) · [Troubleshooting](docs/troubleshooting.md) · [AgentSkills Guide](docs/agent-skills.md) · [CLI Harness](harness/README.md)
-- **Releases & Changelog**: [Release & Changelog Hub](docs/changelog/README.md) · [Full CHANGELOG](docs/changelog/CHANGELOG.md) · [v0.1.8 Release Notes](docs/releases/v0.1.8.md)
+- **Releases & Changelog**: [Release & Changelog Hub](docs/changelog/README.md) · [Full CHANGELOG](docs/changelog/CHANGELOG.md) · [v0.1.9 Release Notes](docs/releases/v0.1.9.md)
 - **System Architecture**: [Architecture Overview](docs/architecture/README.md) · [AgentSkills Technical Report](docs/architecture/skills-technical-report.md) · [Constrained Planner](docs/architecture/constrained-planner.md) · [Skill Selection](docs/architecture/skill-selection.md) · [Full Documentation Index](docs/index.md)
 - **Governance & Packaging**: [Source Package Verification](docs/source-package.md) · [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Support](SUPPORT.md)
 

@@ -53,6 +53,16 @@ class LocalV47ProbeTest(unittest.TestCase):
                       .replace('Alpha & 45', r'\textbf{Alpha} & $45$'))
         self.assertEqual(probe.missing_studio_ocr_anchors(equivalent), [])
 
+    def test_kinetic_equation_is_complete_in_its_own_region(self):
+        for replacement in ('', 'K=', 'E<', 'E=-'):
+            changed = INLINES.replace('E=', replacement) + '\n' + r'$E=\frac{1}{2}mv^2$'
+            self.assertIn('E=1/2 mv^2', probe.missing_studio_ocr_anchors(changed))
+        archive = probe.ROOT / 'docs/evaluation-results/v47-1b-ocr-integral-01/retest.json'
+        rows = json.loads(archive.read_text(encoding='utf-8'))['default_imports']
+        failed = [(r['model_id_form'], r['trial']) for r in rows if r['image'] == 'inlines-01.png'
+                  and 'E=1/2 mv^2' in probe.missing_studio_ocr_anchors(r.get('candidate', r['raw_response']))]
+        self.assertEqual(failed, [('path', 2)])
+
     def test_rows_must_be_in_table_with_their_own_values(self):
         for row in ('Alpha & 45', 'Beta & 60', 'Sum & 105'):
             with self.subTest(row=row):

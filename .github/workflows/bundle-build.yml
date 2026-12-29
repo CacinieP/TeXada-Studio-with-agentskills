@@ -1,6 +1,11 @@
 name: Desktop bundle
 
 on:
+  workflow_call:
+    inputs:
+      require_signing:
+        type: boolean
+        default: false
   workflow_dispatch:
   pull_request:
     paths:
@@ -19,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-bundle-${{ github.ref }}
+  group: desktop-bundle-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,6 +45,10 @@ jobs:
         run: |
           if [ -n "$MACOS_CERTIFICATE" ]; then echo "has_signing=true" >> "$GITHUB_OUTPUT";
           else echo "has_signing=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Require a Developer ID certificate for release
+        if: inputs.require_signing && steps.detect.outputs.has_signing != 'true'
+        run: exit 1
 
       - name: Import signing certificate into a temporary keychain
         if: steps.detect.outputs.has_signing == 'true'
@@ -105,6 +114,7 @@ jobs:
           fi
           WORK="$RUNNER_TEMP/smoke"
           mkdir -p "$WORK/out"
+          # shellcheck disable=SC2016  # Preserve literal LaTeX math delimiters.
           printf '\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n$x^2+1$\n\\end{document}\n' > "$WORK/smoke.tex"
           env -i HOME="$ISOLATED_HOME" PATH=/usr/bin:/bin \
             "$R/bin/tectonic" --untrusted --only-cached -o "$WORK/out" "$WORK/smoke.tex"

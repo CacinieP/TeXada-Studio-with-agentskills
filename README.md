@@ -1,6 +1,6 @@
 # TeXada Studio 用户手册
 
-[English Manual](README.en.md) · [下载最新版 v0.1.8](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [版本变更记录](docs/changelog/README.md) · [排错指南](docs/troubleshooting.md) · [系统架构](docs/architecture/README.md) · [全部文档](docs/index.md)
+[English Manual](README.en.md) · [下载最新版 v0.1.9](https://github.com/CacinieP/TeXada-Studio-with-agentskills/releases/latest) · [版本变更记录](docs/changelog/README.md) · [排错指南](docs/troubleshooting.md) · [系统架构](docs/architecture/README.md) · [全部文档](docs/index.md)
 
 **TeXada Studio** 是一款完全运行在你自己电脑上的 **本地 LaTeX 写作、图片/PDF 识别导入与智能审阅工作台**。
 
@@ -103,6 +103,10 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r webui/requirements.t
    - 多页 PDF 可切换原图，直接校订每页正文。勾选需要的页后，合并或按页拆分都会保存校订。若要修改导言区或整篇排版，切换到「编辑合并全文」并点「新建文档」；
    - 保存当前批次后，再打开导入面板即可从下一页继续。直接点「继续识别后续页」会要求确认放弃尚未保存的本批候选。
 
+**逐页校勘。** 点击原图可放大。留意正文行号、符号分歧和疑似缺项。若简单表格缺列声明，核对前后两行后点击「采用列声明建议」，只更新本页草稿，原始转写和单元格值保留。手动编辑后旧建议不再可用。复杂表格请自行核对。
+
+**成品检查。** 编译后展开 PDF 上方的「成品检查」，查看缺字、版心溢出、引用和编号提示。可翻阅第 60 页之后的页面。没有可比较的数字标签时不作编号判断。详见 [v0.1.9 说明](docs/releases/v0.1.9.md)。
+
 ### 4. 智能检查与修复审阅（不静默篡改原稿）
 
 TeXada Studio 严格遵循 **「先检查 → 生成对比候选 → 你点头才采用」** 的安全流程，绝不会在后台偷偷改写你的正文：
@@ -195,7 +199,7 @@ TeXada Studio 严格遵循 **「先检查 → 生成对比候选 → 你点头�
 ## 进阶文档与开源许可
 
 - **使用与部署**：[本地部署与开发指南](docs/local-studio.md) · [安装与使用排错](docs/troubleshooting.md) · [AgentSkills 使用说明](docs/agent-skills.md) · [CLI 批处理手册](harness/README.md)
-- **版本与更新**：[版本发布与变更总览](docs/changelog/README.md) · [完整 CHANGELOG](docs/changelog/CHANGELOG.md) · [最新 v0.1.8 发布说明](docs/releases/v0.1.8.md)
+- **版本与更新**：[版本发布与变更总览](docs/changelog/README.md) · [完整 CHANGELOG](docs/changelog/CHANGELOG.md) · [最新 v0.1.9 发布说明](docs/releases/v0.1.9.md)
 - **架构与设计**：[系统架构与设计总览](docs/architecture/README.md) · [AgentSkills 技术设计报告](docs/architecture/skills-technical-report.md) · [受限规划器](docs/architecture/constrained-planner.md) · [多 Skill 选择](docs/architecture/skill-selection.md) · [全部文档总索引](docs/index.md)
 - **验证与协作**：[当前验证记录](docs/current-validation.md) · [可复核源码包](docs/source-package.md) · [参与贡献](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [求助支持](SUPPORT.md)
 
